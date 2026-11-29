@@ -1,0 +1,27 @@
+{
+  "name": "@canopy/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/repository.ts",
+    "./schema": "./src/schema/index.ts"
+  },
+  "scripts": {
+    "lint": "cd ../.. && eslint packages/db",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@canopy/core": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2",
+    "drizzle-orm": "~0.45.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "drizzle-kit": "~0.31.11",
+    "postgres": "^4.1.1",
+    "vitest": "^5.1.2"
+  }
+}

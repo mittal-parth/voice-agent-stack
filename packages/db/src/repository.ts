@@ -1,0 +1,171 @@
+/** Server-side access to Canopy tables through Supabase's Data API. */
+import { createClient } from "@supabase/supabase-js";
+import type { FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
+import type { AgentOutboundConfig, ConsoleAgent, ConsoleCall, OutboundReservation } from "./types";
+
+export type * from "./types";
+
+const agentIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const agentColumns = "id,sarvam_agent_id,name,capabilities,outbound_config";
+
+/** Build a stateless client for operations already authorized by Canopy. */
+export function createCanopyRepository(url: string, secretKey: string) {
+  const db = createClient(url, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+
+  return {
+    /** Read one supervisor's encrypted OAuth connection. */
+    async readMcpConnection(supervisorId: string): Promise<string | null> {
+      const { data, error } = await db.from("oauth_tokens").select("encrypted_access_token")
+        .eq("provider", `sarvam:${supervisorId}`).maybeSingle();
+      if (error) throw new Error("Could not retrieve the Sarvam connection");
+      return data?.encrypted_access_token ?? null;
+    },
+
+    /** Keep the OAuth connection encrypted at rest. */
+    async writeMcpConnection(supervisorId: string, encrypted: string, expiresAt: string | null) {
+      const { error } = await db.from("oauth_tokens").upsert({
+        provider: `sarvam:${supervisorId}`, encrypted_access_token: encrypted, expires_at: expiresAt,
+      }, { onConflict: "provider" });
+      if (error) throw new Error("Could not save the Sarvam connection");
+    },
+
+    /** Return agents linked to the console. */
+    async listAgents(): Promise<ConsoleAgent[]> {
+      const { data, error } = await db.from("agents").select(agentColumns).order("name");
+      if (error) throw new Error("Could not list linked agents");
+      return data as ConsoleAgent[];
+    },
+
+    /** Link a Sarvam agent and remember the committed version and telephony settings. */
+    async linkAgent(name: string, sarvamAgentId: string, outbound: AgentOutboundConfig) {
+      const { error } = await db.from("agents").upsert({
+        name, sarvam_agent_id: sarvamAgentId, outbound_config: outbound,
+      }, { onConflict: "sarvam_agent_id" });
+      if (error) throw new Error("Could not link the agent");
+    },
+
+    /** Return the linked agent selected by a supervisor. */
+    async getAgent(id: string): Promise<ConsoleAgent | null> {
+      if (!agentIdPattern.test(id)) return null;
+      const { data, error } = await db.from("agents").select(agentColumns).eq("id", id).maybeSingle();
+      if (error) throw new Error("Could not find the linked agent");
+      return data as ConsoleAgent | null;
+    },
+
+    /** Save a capability selection independently of the provider installation. */
+    async setAgentCapabilities(id: string, capabilities: Record<string, boolean>) {
+      const { error } = await db.from("agents").update({ capabilities }).eq("id", id);
+      if (error) throw new Error("Could not save capabilities");
+    },
+
+    /** Return the capability installations confirmed by Canopy. */
+    async listInstallations(): Promise<Set<string>> {
+      const { data, error } = await db.from("settings").select("key").like("key", "sarvam-installed:%");
+      if (error) throw new Error("Could not list capability installations");
+      return new Set(data.map(({ key }) => key.slice("sarvam-installed:".length)));
+    },
+
+    /** Remember the draft installation independently of the enable switch. */
+    async markCapabilityInstalled(agentId: string, capabilityId: string) {
+      const { error } = await db.from("settings").upsert({
+        key: `sarvam-installed:${agentId}:${capabilityId}`, value: { at: new Date().toISOString() },
+      }, { onConflict: "key" });
+      if (error) throw new Error("Could not record the installed capability");
+    },
+
+    /** Return recent finished calls for the overview. */
+    async listCalls(): Promise<ConsoleCall[]> {
+      const { data, error } = await db.from("calls")
+        .select("id,sarvam_call_id,sarvam_interaction_id,agent_id,outcome,phone_number,finished_at,transcript")
+        .order("finished_at", { ascending: false })
+        .limit(30);
+      if (error) throw new Error("Could not list finished calls");
+      return data as ConsoleCall[];
+    },
+
+    /** Reserve a private callback URL before submitting an outbound attempt. */
+    async reserveOutbound(token: string, attempt: OutboundAttempt) {
+      const { error } = await db.from("call_events").insert({
+        id: token, kind: "outbound_requested", sarvam_call_id: token, data: attempt,
+      });
+      if (error) throw new Error("Could not reserve the outbound callback");
+    },
+
+    /** Bind a reserved callback to the attempt actually returned by Sarvam. */
+    async bindOutbound(token: string, attemptId: string): Promise<OutboundReservation> {
+      const { data, error } = await db.from("call_events").update({ sarvam_call_id: attemptId })
+        .eq("id", token).eq("kind", "outbound_requested").eq("sarvam_call_id", token)
+        .select("data").single();
+      if (error) throw new Error("Could not bind the outbound attempt");
+      return data.data as OutboundReservation;
+    },
+
+    /** Keep an early result until the create request returns its authoritative attempt ID. */
+    async bufferOutboundCallback(token: string, attempt: OutboundAttempt, earlyCallback: FinishedCall) {
+      const { error } = await db.from("call_events").update({ data: { ...attempt, earlyCallback } })
+        .eq("id", token).eq("kind", "outbound_requested").eq("sarvam_call_id", token);
+      if (error) throw new Error("Could not hold the early callback");
+    },
+
+    /** Discard the buffered payload once processing no longer needs it. */
+    async clearOutboundCallback(token: string, attempt: OutboundAttempt) {
+      const { sarvamAgentId, phoneNumber, gateDecision } = attempt;
+      const { error } = await db.from("call_events").update({ data: { sarvamAgentId, phoneNumber, gateDecision } })
+        .eq("id", token).eq("kind", "outbound_requested");
+      if (error) throw new Error("Could not clear the early callback");
+    },
+
+    /** Find the trusted outbound details associated with an unexpired callback URL. */
+    async findOutbound(token: string) {
+      const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data, error } = await db.from("call_events").select("sarvam_call_id,data")
+        .eq("id", token).eq("kind", "outbound_requested").gte("occurred_at", cutoff).maybeSingle();
+      if (error) throw new Error("Could not verify the outbound callback");
+      return data ? {
+        attempt: data.data as OutboundReservation,
+        attemptId: data.sarvam_call_id === token ? null : data.sarvam_call_id as string,
+      } : null;
+    },
+
+    /** Insert a completed call once and return the record after a retry as well. */
+    async saveFinishedCall(call: FinishedCall, gateDecision: StoredCall["gateDecision"]): Promise<StoredCall | null> {
+      const agent = await db.from("agents").select("id").eq("sarvam_agent_id", call.sarvamAgentId).maybeSingle();
+      if (agent.error) throw new Error("Could not resolve the call's agent");
+      if (!agent.data) return null;
+
+      const write = await db.from("calls").upsert({
+        sarvam_call_id: call.sarvamCallId,
+        sarvam_interaction_id: call.interactionId,
+        agent_id: agent.data.id,
+        phone_number: call.phoneNumber,
+        started_at: call.startedAt,
+        finished_at: call.finishedAt,
+        outcome: call.outcome,
+        transcript: call.transcript,
+        variables: call.variables,
+        gate_decision: gateDecision,
+      }, { onConflict: "sarvam_call_id", ignoreDuplicates: true });
+      if (write.error) throw new Error("Could not store the finished call");
+
+      const { data, error } = await db.from("calls")
+        .select("id,sarvam_call_id,sarvam_interaction_id,phone_number,started_at,finished_at,outcome,transcript,variables,gate_decision")
+        .eq("sarvam_call_id", call.sarvamCallId).single();
+      if (error) throw new Error("Could not read the stored call");
+      return {
+        id: data.id,
+        sarvamCallId: data.sarvam_call_id,
+        sarvamAgentId: call.sarvamAgentId,
+        phoneNumber: data.phone_number,
+        startedAt: data.started_at,
+        finishedAt: data.finished_at,
+        outcome: data.outcome,
+        transcript: data.transcript,
+        variables: data.variables,
+        interactionId: data.sarvam_interaction_id,
+        gateDecision: data.gate_decision,
+      };
+    },
+  };
+}

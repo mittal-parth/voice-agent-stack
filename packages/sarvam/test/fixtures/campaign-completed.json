@@ -1,0 +1,12 @@
+{
+  "app_id": "example-agent",
+  "attempt_id": "example-attempt",
+  "campaign_id": "example-campaign",
+  "completion_status": "completed",
+  "connectivity_status": "connected",
+  "user_phone_number": "+12025550123",
+  "end_datetime": "2026-01-01T00:00:00Z",
+  "interaction_transcript": [
+    { "role": "agent", "en_text": "नमस्ते" }
+  ]
+}

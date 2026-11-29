@@ -16,7 +16,7 @@ Done serially by one agent. Every track starts from this. Spike S runs alongside
 7. **Interface stubs.** `checkContact()` always allows, `getCallingWindow()` returns 9am–7pm. Tracks replace these with the real versions.
 8. **Eval runner** (`packages/evals`). A JSONL golden-set format, an LLM judge, and a threshold per eval enforced in CI.
 9. **UI step** (with you; then Track U carries it on):
-   - A design session: Sarvam screenshots plus a pastel-green take on the boat.dev style.
+   - Start from the [Track U design handoff and screen mocks](track-u-ui.md#design-handoff) when building the shell, sign-in screen and component kit.
    - Theme tokens and the console shell (sidebar with one nav slot per feature).
    - The kit: data table, status pill, live call card, transcript, timeline, evidence panel, empty states.
    - A gallery page, with Playwright screenshot tests.

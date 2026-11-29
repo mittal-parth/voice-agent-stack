@@ -1,0 +1,2 @@
+{"id":"answered","prompt":"The caller said audio was clear and no further action was needed.","actual":"The caller confirmed clear audio and no follow-up was needed.","expected":"The caller confirmed clear audio and no follow-up was needed."}
+{"id":"busy","prompt":"The agent reached a busy line and no conversation took place.","actual":"The line was busy and there was no conversation.","expected":"The line was busy and there was no conversation."}

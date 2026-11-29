@@ -1,0 +1,80 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_SUPABASE_*",
+        "SUPABASE_SECRET_KEY",
+        "SARVAM_API_KEY",
+        "SARVAM_ORG_ID",
+        "SARVAM_WORKSPACE_ID",
+        "CANOPY_TOOL_SECRET",
+        "SARVAM_WEBHOOK_SECRET",
+        "CANOPY_PUBLIC_URL",
+        "CANOPY_TEST_SARVAM_ORIGIN",
+        "CANOPY_MCP_TOKEN_KEY"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**"
+      ],
+      "env": [
+        "NEXT_PUBLIC_SUPABASE_*"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.mjs"
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json"
+      ],
+      "dependsOn": [
+        "^typecheck"
+      ]
+    },
+    "test": {
+      "cache": false
+    },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_SUPABASE_*",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "BINDU_DEV_EMAIL",
+        "BINDU_DEV_PASS",
+        "SUPABASE_SECRET_KEY",
+        "SARVAM_API_KEY",
+        "SARVAM_ORG_ID",
+        "SARVAM_WORKSPACE_ID",
+        "CANOPY_TOOL_SECRET",
+        "SARVAM_WEBHOOK_SECRET",
+        "CANOPY_PUBLIC_URL",
+        "CANOPY_TEST_SARVAM_ORIGIN",
+        "CANOPY_MCP_TOKEN_KEY"
+      ]
+    },
+    "evals": {
+      "cache": false,
+      "passThroughEnv": [
+        "SARVAM_MODEL_API_KEY",
+        "CANOPY_EVAL_MODEL"
+      ]
+    }
+  }
+}
