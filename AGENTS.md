@@ -18,9 +18,22 @@ The app is closed until someone is signed in. Google is the button on the sign-i
 
 After sign-in, `/` opens the first bot on this computer. Sign out is the account icon at the bottom left of the sidebar.
 
+## Commit messages
+
+- Use `<prefix>: <summary>` for the subject. Choose a lowercase prefix such as `feat`, `fix`, or `docs`.
+- Write a one-line summary in sentence case and start with an imperative verb. Example `feat: Add agent setup`.
+- Leave a blank line after the subject and add a body explaining what changed and why. Every commit needs a body.
+
+## Pull request descriptions
+
+- Describe what changed in short, plain-English bullet points. Omit fenced code blocks.
+- Include screenshots when they help reviewers see the change. Attach them directly to the PR description and keep the files out of Git.
+
 ## Pull request media
 
-Cite a screenshot as a markdown image, and a recording as `<video src="/opt/cursor/artifacts/<name>.mp4"></video>`. The file must already be under `/opt/cursor/artifacts/`. Update the pull request body through the pull-request tool so it uploads the file.
+Cite screenshots as Markdown images and upload them through the pull request tool or `gh pr edit --attach`. Use `/opt/cursor/artifacts/` when the uploader requires that path.
+
+Cite a recording as `<video src="/opt/cursor/artifacts/<name>.mp4"></video>`. Put the recording under `/opt/cursor/artifacts/` before updating the pull request body through the pull request tool.
 
 For a recording, the tool rewrites that video tag into a poster image linked to the agent artifacts page. That poster is the attachment. Leave the rewrite as the tool wrote it.
 
