@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/repository.ts",
     "./schema": "./src/schema/index.ts"
   },
   "scripts": {
@@ -13,6 +14,8 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@canopy/core": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2",
     "drizzle-orm": "~0.45.4"
   },
   "devDependencies": {

@@ -1,6 +1,8 @@
 /** Supabase session access for server actions and the console. */
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 
 export function authConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -27,3 +29,14 @@ export async function createAuthClient() {
     },
   });
 }
+
+/** Require an authenticated supervisor before a console action can run. */
+export const requireSupervisor = cache(async function requireSupervisor() {
+  const supabase = await createAuthClient();
+  const session = await supabase?.auth.getClaims();
+
+  if (session?.error || !session?.data?.claims.sub || session.data.claims.is_anonymous) {
+    redirect("/sign-in");
+  }
+  return session.data.claims;
+});

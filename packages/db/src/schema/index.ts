@@ -6,6 +6,7 @@ export const agents = pgTable("agents", {
   sarvamAgentId: text("sarvam_agent_id").notNull().unique(),
   name: text("name").notNull(),
   capabilities: jsonb("capabilities").notNull().default({}),
+  outboundConfig: jsonb("outbound_config"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
 
@@ -19,6 +20,7 @@ export const contacts = pgTable("contacts", {
 export const calls = pgTable("calls", {
   id: uuid("id").primaryKey().defaultRandom(),
   sarvamCallId: text("sarvam_call_id").notNull().unique(),
+  sarvamInteractionId: text("sarvam_interaction_id"),
   agentId: uuid("agent_id").notNull().references(() => agents.id),
   contactId: uuid("contact_id").references(() => contacts.id),
   phoneNumber: text("phone_number").notNull(),

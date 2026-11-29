@@ -3,6 +3,7 @@ export interface VoiceAgentsConfig {
   apiKey: string;
   orgId: string;
   workspaceId: string;
+  baseURL?: string;
 }
 
 type Variables = Record<string, unknown>;
@@ -86,4 +87,18 @@ export interface Interaction {
 export interface SarvamModelsConfig<Task extends string> {
   apiKey: string;
   models: Readonly<Record<Task, string>>;
+}
+
+export interface SarvamOAuthState {
+  state: string;
+  redirectUrl: string;
+  verifier?: string;
+  registration?: import("@modelcontextprotocol/sdk/shared/auth.js").OAuthClientInformationMixed;
+  tokens?: import("@modelcontextprotocol/sdk/shared/auth.js").OAuthTokens;
+}
+
+export interface SarvamMcpAgent {
+  app_id: string;
+  app_name: string;
+  app_version: number;
 }

@@ -28,7 +28,7 @@ jobs:
       - name: Start local Supabase
         run: >-
           pnpm --silent db:start
-          -x realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           > "$RUNNER_TEMP/supabase-start.log"
       - name: Apply migrations and run browser tests
         shell: bash
@@ -38,5 +38,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL="$API_URL" \
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" \
             SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+            SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" \
             pnpm test:e2e
       - run: pnpm evals
+        env:
+          SARVAM_MODEL_API_KEY: ${{ secrets.SARVAM_MODEL_API_KEY }}

@@ -5,7 +5,16 @@
       "cache": false,
       "persistent": true,
       "passThroughEnv": [
-        "NEXT_PUBLIC_SUPABASE_*"
+        "NEXT_PUBLIC_SUPABASE_*",
+        "SUPABASE_SECRET_KEY",
+        "SARVAM_API_KEY",
+        "SARVAM_ORG_ID",
+        "SARVAM_WORKSPACE_ID",
+        "CANOPY_TOOL_SECRET",
+        "SARVAM_WEBHOOK_SECRET",
+        "CANOPY_PUBLIC_URL",
+        "CANOPY_TEST_SARVAM_ORIGIN",
+        "CANOPY_MCP_TOKEN_KEY"
       ]
     },
     "build": {
@@ -48,11 +57,24 @@
         "NEXT_PUBLIC_SUPABASE_*",
         "SUPABASE_SERVICE_ROLE_KEY",
         "BINDU_DEV_EMAIL",
-        "BINDU_DEV_PASS"
+        "BINDU_DEV_PASS",
+        "SUPABASE_SECRET_KEY",
+        "SARVAM_API_KEY",
+        "SARVAM_ORG_ID",
+        "SARVAM_WORKSPACE_ID",
+        "CANOPY_TOOL_SECRET",
+        "SARVAM_WEBHOOK_SECRET",
+        "CANOPY_PUBLIC_URL",
+        "CANOPY_TEST_SARVAM_ORIGIN",
+        "CANOPY_MCP_TOKEN_KEY"
       ]
     },
     "evals": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "SARVAM_MODEL_API_KEY",
+        "CANOPY_EVAL_MODEL"
+      ]
     }
   }
 }

@@ -1,0 +1,20 @@
+{
+  "name": "@canopy/evals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "cd ../.. && eslint packages/evals",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "evals": "node --import tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@canopy/sarvam": "workspace:*",
+    "ai": "^7.0.184",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

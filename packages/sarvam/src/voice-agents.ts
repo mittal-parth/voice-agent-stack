@@ -21,7 +21,7 @@ export function createVoiceAgentsClient(config: VoiceAgentsConfig) {
   const analytics = `/api/analytics/v1/${org}/${workspace}`;
 
   async function request<Result>(path: string, query?: object, body?: object): Promise<Result> {
-    const url = new URL(path, "https://apps.sarvam.ai");
+    const url = new URL(path, config.baseURL ?? "https://apps.sarvam.ai");
     for (const [key, value] of Object.entries(query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }

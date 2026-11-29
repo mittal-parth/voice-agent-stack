@@ -13,6 +13,7 @@ beforeAll(async () => {
   await client.exec(`
     CREATE ROLE anon;
     CREATE ROLE authenticated;
+    CREATE ROLE service_role BYPASSRLS;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
   `);
   await migrate(db, { migrationsFolder: "./drizzle" });
@@ -21,6 +22,13 @@ beforeAll(async () => {
 afterAll(() => client.close());
 
 describe("finished call records", () => {
+  it("allows Canopy to insert and read calls without allowing updates", async () => {
+    const { rows } = await client.query(
+      "SELECT has_table_privilege('service_role', 'public.calls', 'SELECT') AS read, has_table_privilege('service_role', 'public.calls', 'INSERT') AS insert, has_table_privilege('service_role', 'public.calls', 'UPDATE') AS update",
+    );
+    expect(rows).toEqual([{ read: true, insert: true, update: false }]);
+  });
+
   it("keeps a finished call immutable and deduplicates it by Sarvam call ID", async () => {
     const [agent] = await db.insert(agents).values({
       name: "Test agent",
