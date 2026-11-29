@@ -1,0 +1,58 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_SUPABASE_*"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**"
+      ],
+      "env": [
+        "NEXT_PUBLIC_SUPABASE_*"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.mjs"
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json"
+      ],
+      "dependsOn": [
+        "^typecheck"
+      ]
+    },
+    "test": {
+      "cache": false
+    },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_SUPABASE_*",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "BINDU_DEV_EMAIL",
+        "BINDU_DEV_PASS"
+      ]
+    },
+    "evals": {
+      "cache": false
+    }
+  }
+}

@@ -1,0 +1,23 @@
+body {
+  margin: 0;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(100%, 32rem);
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+}
+
+form {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1.25rem;
+}
+
+button,
+input {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}

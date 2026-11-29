@@ -1,0 +1,21 @@
+{
+  "name": "@canopy/sarvam",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "cd ../.. && eslint packages/sarvam",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "ai": "^7.0.184",
+    "msw": "^3.0.8",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.96"
+  }
+}
