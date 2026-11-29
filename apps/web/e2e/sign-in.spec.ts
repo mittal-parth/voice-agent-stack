@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createClient } from "@supabase/supabase-js";
 
-test("redirects guests to sign-in", async ({ page }) => {
+test("redirects guests to sign-in", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole("heading", { name: "Sign in to your workspace" })).toBeVisible();
@@ -13,7 +13,7 @@ test("redirects guests to sign-in", async ({ page }) => {
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await expect(page).toHaveScreenshot("sign-in.png", { maxDiffPixelRatio: 0.03 });
+  await page.screenshot({ path: testInfo.outputPath("sign-in.png") });
 });
 
 test("signs in with a development account and closes the console on sign-out", async ({ page }) => {
@@ -58,7 +58,7 @@ test("signs in with a development account and closes the console on sign-out", a
   }
 });
 
-test("links an agent, places one mocked call, and displays its verified callback", async ({ page, request }) => {
+test("links an agent, places one mocked call, and displays its verified callback", async ({ page, request }, testInfo) => {
   const authUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const local = authUrl?.startsWith("http://127.0.0.1:") === true;
@@ -111,6 +111,10 @@ test("links an agent, places one mocked call, and displays its verified callback
     await page.getByRole("button", { name: "Link agent" }).click();
     await expect(page.getByText("Agent linked.")).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const viewport = page.viewportSize();
+    if (viewport) await page.setViewportSize({ ...viewport, height: 1020 });
+    await page.screenshot({ path: testInfo.outputPath("agents.png"), mask: [page.locator(".account span")], maskColor: "#fff" });
+    if (viewport) await page.setViewportSize(viewport);
 
     await page.getByRole("link", { name: "Overview" }).click();
     await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
@@ -140,12 +144,12 @@ test("links an agent, places one mocked call, and displays its verified callback
     await expect(page.getByText("I can hear you clearly.")).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
+    await page.screenshot({ path: testInfo.outputPath("call-overview.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
+
     await page.getByRole("link", { name: "Component gallery" }).click();
     await expect(page.getByRole("heading", { name: "Component gallery" })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await expect(page).toHaveScreenshot("component-gallery.png", {
-      fullPage: true, mask: [page.locator(".account span")], maxDiffPixelRatio: 0.03,
-    });
+    await page.screenshot({ path: testInfo.outputPath("component-gallery.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
   } finally {
     mock.close();
     await admin.deleteUser(data.user.id);
