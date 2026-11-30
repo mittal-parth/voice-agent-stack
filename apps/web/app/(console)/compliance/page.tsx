@@ -1,6 +1,6 @@
 /** Display call audit findings, pre-dial decisions, and the active calling policy. */
 import { disclosureCapability, getCallingWindow, type AuditFinding } from "@canopy/core";
-import { Button, DataTable, EmptyState, EvidencePanel, Panel, StatusPill, Transcript } from "@canopy/ui";
+import { Input, Button, DataTable, EmptyState, EvidencePanel, Panel, StatusPill, Transcript } from "@canopy/ui";
 import Link from "next/link";
 import { repository } from "../../../lib/canopy";
 import { saveCompliancePolicy } from "./actions";
@@ -36,7 +36,7 @@ export default async function CompliancePage({ searchParams }: PageProps<"/compl
     {!db && <EmptyState title="Compliance storage is unavailable" />}
     {db && <div className="columns">
       <Panel title="Compliance inbox">
-        {audited.length === 0 ? <EmptyState title="No flagged calls" /> :
+        {audited.length === 0 ? <EmptyState icon="flag" title="No flagged calls" /> :
           <DataTable scrollLabel="Flagged calls" headers={["Caller", "Status"]} rows={audited.map((item) => [
             <div key={item.call_id}>
               <Link href={`/compliance?call=${item.call_id}`}
@@ -105,13 +105,13 @@ export default async function CompliancePage({ searchParams }: PageProps<"/compl
           </select>
         </label>
         <label>Default contact time zone
-          <input name="timeZone" maxLength={80} defaultValue={policy.defaultTimeZone} required />
+          <Input name="timeZone" maxLength={80} defaultValue={policy.defaultTimeZone} required />
         </label>
         <label>Maximum attempts in 24 hours
-          <input name="attempts" type="number" min="1" max="10" defaultValue={policy.maxAttemptsPerDay} required />
+          <Input name="attempts" type="number" min="1" max="10" defaultValue={policy.maxAttemptsPerDay} required />
         </label>
         <label>Additional caller ID prefix
-          <input name="callerIdPrefix" defaultValue={policy.callerIdPrefix} placeholder="+911601" maxLength={16} />
+          <Input name="callerIdPrefix" defaultValue={policy.callerIdPrefix} placeholder="+911601" maxLength={16} />
         </label>
         <Button>Save calling policy</Button>
       </form>

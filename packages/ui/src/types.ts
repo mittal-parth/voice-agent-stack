@@ -1,9 +1,6 @@
 /** Props shared by the Canopy console kit. */
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ReactNode } from "react";
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "outline";
-}
 export interface PanelProps {
   title: string;
   children: ReactNode;
@@ -13,6 +10,7 @@ export interface StatusProps {
   children: ReactNode;
 }
 export interface EmptyStateProps {
+  icon?: "headphones" | "landline" | "speech-bubble" | "calendar" | "paperclip" | "book" | "flag";
   title: string;
   action?: ReactNode;
 }

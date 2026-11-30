@@ -10,7 +10,12 @@ test("redirects guests to sign-in", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole("heading", { name: "Sign in to your workspace" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await expect(page).toHaveTitle("Harbor");
+  for (const asset of ["wave.png", "coast.png", "google-sign-in.png"]) {
+    const response = await page.request.get(`/art/${asset}`);
+    expect(response.headers()["content-type"]).toMatch(/^image\//);
+  }
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -74,7 +79,7 @@ test("links an agent, records a verified call, and dispatches its confirmed call
   if (error || !data.user) throw new Error("Unable to provision a local supervisor");
 
   const agentId = `test-${randomUUID()}`;
-  const agentName = `Canopy fixture agent ${agentId.slice(-8)}`;
+  const agentName = `Harbor fixture agent ${agentId.slice(-8)}`;
   const attemptId = randomUUID();
   const followUpAttemptId = randomUUID();
   const originalPhrase = "parso shaam";
@@ -295,7 +300,7 @@ test("links an agent, records a verified call, and dispatches its confirmed call
       mask: [page.locator(".account span")], maskColor: "#fff" });
 
     await page.getByRole("link", { name: "Dial lists", exact: true }).click();
-    const listName = `Canopy contacts ${fixtureSuffix}`;
+    const listName = `Harbor contacts ${fixtureSuffix}`;
     await page.getByLabel("List name").fill(listName);
     await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
     await page.getByLabel("Campaign ID").fill("fixture-campaign");
@@ -325,10 +330,11 @@ ${allowedCohortCaller},
     await page.getByRole("button", { name: "Save calling policy" }).click();
     await expect(page.getByText("Calling policy saved.")).toBeVisible();
 
-    await page.getByRole("link", { name: "Component gallery" }).click();
-    await expect(page.getByRole("heading", { name: "Component gallery" })).toBeVisible();
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: testInfo.outputPath("component-gallery.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await expect(page.getByRole("navigation", { name: "Console" })).toBeHidden();
+    await page.reload();
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await expect(page.getByRole("navigation", { name: "Console" })).toBeVisible();
   } finally {
     mock.close();
     await admin.deleteUser(data.user.id);

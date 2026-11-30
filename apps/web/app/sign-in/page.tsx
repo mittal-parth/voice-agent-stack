@@ -1,7 +1,8 @@
 /** Public sign-in screen for the supervisor console. */
-import { Button } from "@canopy/ui";
-import { TreePine } from "lucide-react";
-import signInMock from "../../../../docs/plan/ui-mocks/signin.png";
+import { Input, Button } from "@canopy/ui";
+import Image from "next/image";
+import { ArrowRight } from "lucide-react";
+import styles from "./signin.module.css";
 import { authConfig } from "../../lib/auth";
 import { signInWithGoogle, signInWithPassword } from "./actions";
 
@@ -17,27 +18,31 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         : null;
 
   return (
-    <main className="sign-in">
-      <div className="sign-in-art">
-        <div className="wordmark"><TreePine aria-hidden="true" size={25} /> Canopy</div>
-        <div className="sign-in-stamp" aria-hidden="true" style={{ backgroundImage: `url(${signInMock.src})` }} />
-      </div>
-      <section className="sign-in-body">
-      <div className="wordmark sign-in-wordmark"><TreePine aria-hidden="true" size={25} /> Canopy</div>
-      <h1>Sign in to your workspace</h1>
-      {message && <p role="alert">{message}</p>}
-      <form action={signInWithGoogle}>
-        <Button variant="outline" disabled={!configured}><span className="google-mark" aria-hidden="true">G</span>Continue with Google</Button>
-      </form>
-      {process.env.NODE_ENV === "development" && (
-        <form action={signInWithPassword} className="form-stack dev-sign-in">
-          <label htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" autoComplete="username" required />
-          <label htmlFor="password">Password</label>
-          <input id="password" name="password" type="password" autoComplete="current-password" required />
-          <Button disabled={!configured}>Sign in</Button>
-        </form>
-      )}
+    <main className={styles.page}>
+      <section className={styles.harborPanel} aria-label="About Harbor">
+        <div className={styles.brand}><span className="wave-mark" aria-hidden="true" />Harbor</div>
+        <p className={styles.tagline}>A home port for<br />your voice agents.</p>
+        <div className={styles.scenery} aria-hidden="true" />
+      </section>
+      <section className={styles.formPanel}>
+        <div className={styles.formBody}>
+          <h1>Sign in to your workspace</h1>
+          <p className={styles.description}>Manage agents, review calls, and follow up with callers.</p>
+          {message && <p role="alert">{message}</p>}
+          <form action={signInWithGoogle}>
+            <button className={styles.google} disabled={!configured}>
+              <span className={styles.googleLabel}><Image src="/art/google-sign-in.png" width={180} height={40} alt="Sign in with Google" unoptimized /></span>
+            </button>
+          </form>
+          {process.env.NODE_ENV === "development" && (
+            <form action={signInWithPassword} className={styles.credentials}>
+              <div className={styles.divider}>Development sign-in</div>
+              <label>Email<Input name="email" type="email" autoComplete="username" placeholder="you@example.com" required /></label>
+              <label>Password<Input name="password" type="password" autoComplete="current-password" required /></label>
+              <Button disabled={!configured}>Sign in <ArrowRight size={16} aria-hidden="true" /></Button>
+            </form>
+          )}
+        </div>
       </section>
     </main>
   );

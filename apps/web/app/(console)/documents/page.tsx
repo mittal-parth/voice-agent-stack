@@ -50,7 +50,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/docume
     <header className="page-header"><h1>Documents</h1></header>
     <div className="columns">
       <Panel title="Bill requests">
-        {requests.length === 0 ? <EmptyState title="No bill requests yet" /> : (
+        {requests.length === 0 ? <EmptyState icon="paperclip" title="No bill requests yet" /> : (
           <DataTable scrollLabel="Bill requests" headers={["Requested (IST)", "Status"]} rows={requests.map((record) => [
             <Link key="time" href={`/documents?id=${record.id}`} aria-current={selected?.id === record.id ? "true" : undefined}>
               <time dateTime={record.created_at}>{dateTime.format(new Date(record.created_at))}</time>
