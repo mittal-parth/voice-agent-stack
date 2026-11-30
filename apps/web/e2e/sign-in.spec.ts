@@ -180,7 +180,11 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     await page.screenshot({ path: testInfo.outputPath("call-overview.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
 
     await page.getByRole("link", { name: "Callbacks", exact: true }).click();
-    const queueRow = page.getByRole("row").filter({ hasText: agentName }).filter({ hasText: originalPhrase });
+    const queue = page.getByRole("region", { name: "Callback queue" });
+    const queueRow = queue.getByRole("row").filter({ hasText: agentName }).filter({ hasText: originalPhrase });
+    await queue.focus();
+    await expect(queue).toBeFocused();
+    await queue.blur();
     await expect(queueRow).toHaveCount(1);
     await expect(queueRow.getByText(originalReason, { exact: true })).toBeVisible();
     await expect(queueRow.getByText("Queued", { exact: true })).toBeVisible();

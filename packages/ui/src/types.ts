@@ -17,6 +17,7 @@ export interface EmptyStateProps {
   action?: ReactNode;
 }
 export interface TableProps {
+  scrollLabel?: string;
   headers: string[];
   rows: ReactNode[][];
 }

@@ -24,7 +24,7 @@ export default async function CallbacksPage() {
     <Panel title="Callback queue">
       {!db ? <EmptyState title="Callback storage is unavailable" /> :
         callbacks.length === 0 ? <EmptyState title="No confirmed callbacks yet" /> :
-          <DataTable headers={["Caller", "Agent", "Requested time", "Confirmed slot (IST)", "Reason", "Status"]}
+          <DataTable scrollLabel="Callback queue" headers={["Caller", "Agent", "Requested time", "Confirmed slot (IST)", "Reason", "Status"]}
             rows={callbacks.map((callback) => [
               <span className="mono" key="caller">{callback.calls.phone_number}</span>,
               callback.calls.agents.name,
