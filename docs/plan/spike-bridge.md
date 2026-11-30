@@ -16,7 +16,9 @@ Install `spikes/bridge/requirements.txt` in a Python virtual environment. From t
 
 ### Route Canopy Call now through the worker
 
-Set `CANOPY_BRIDGE_SECRET` and `CANOPY_BRIDGE_CALLER_ID` on the Canopy server. Use the Vobiz outbound number for the caller ID so the pre-dial gate checks the same number LiveKit sends. Run `python spikes/bridge/outbound.py --worker` with the same secret, Canopy's origin in `CANOPY_PUBLIC_URL`, the stored LiveKit trunk ID and credentials, and the Sarvam workspace credentials. The signed-in supervisor selects the app and version through the existing linked agent. Callbacks continue to use Sarvam Instant Outbound.
+Hosted rollout is a separate deployment task. Canopy on Vercel queues the job and records the result. The Python worker stays running on its own host, polls for approved jobs, and keeps the LiveKit and Sarvam audio connections open for the duration of each call. The worker was run locally for the smoke test.
+
+Validate the worker and Canopy together in a test environment. When ready for production, set both `CANOPY_BRIDGE_SECRET` and `CANOPY_BRIDGE_CALLER_ID` on the Canopy server and start the worker as part of the same rollout. Use the Vobiz outbound number for the caller ID so the pre-dial gate checks the same number LiveKit sends. Run `python spikes/bridge/outbound.py --worker` with the same secret, Canopy's origin in `CANOPY_PUBLIC_URL`, the stored LiveKit trunk ID and credentials, and the Sarvam workspace credentials. The signed-in supervisor selects the app and version through the existing linked agent. Scheduled callbacks continue to use Sarvam Instant Outbound.
 
 The worker claims jobs once and rejects expired dial requests. Retries of a completion use the same call ID and original payload. An interrupted worker does not automatically redial a claimed job. This slice records the call outcome, SDK interaction ID, transcript, and gate decision. SDK output variables and callback dispatch over the bridge are outside this slice.
 
