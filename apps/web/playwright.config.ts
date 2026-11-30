@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 const port = process.env.CANOPY_E2E_WEB_PORT ?? "3100";
 const origin = `http://127.0.0.1:${port}`;
 const local = /^http:\/\/127\.0\.0\.1:/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+const bridge = process.env.CANOPY_E2E_BRIDGE === "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -24,6 +25,8 @@ export default defineConfig({
       CANOPY_TEST_DOCUMENT_ORIGIN: "http://127.0.0.1:3104",
       CANOPY_TEST_SARVAM_ORIGIN: "http://127.0.0.1:3103",
       CANOPY_TEST_COMPLIANCE_TIME: `${new Date().toISOString().slice(0, 10)}T06:30:00.000Z`,
+      CANOPY_BRIDGE_SECRET: bridge ? "local-bridge-fixture-secret" : "",
+      CANOPY_BRIDGE_CALLER_ID: bridge ? "+12025550124" : "",
     } : undefined,
     timeout: 60_000,
   },

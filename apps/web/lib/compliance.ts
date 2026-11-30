@@ -14,13 +14,13 @@ export async function gateOutboundContact(
   agent: ConsoleAgent,
   phoneNumber: string,
   source: GateSource,
-  options?: { policy: CompliancePolicy; timeZone?: string; reserve: boolean },
+  options?: { policy?: CompliancePolicy; timeZone?: string; reserve?: boolean; callerId?: string },
 ) {
   const policy = options?.policy ?? await db.getCompliancePolicy();
   const fixture = isComplianceFixture();
   const contact: PreDialContact = {
     agentId: agent.id,
-    callerId: agent.outbound_config?.agentPhoneNumber ?? "",
+    callerId: options?.callerId ?? agent.outbound_config?.agentPhoneNumber ?? "",
     phoneNumber,
     timeZone: options?.timeZone ?? await db.findContactTimeZone(phoneNumber) ?? policy.defaultTimeZone,
     at: new Date((fixture && process.env.CANOPY_TEST_COMPLIANCE_TIME) || Date.now()),

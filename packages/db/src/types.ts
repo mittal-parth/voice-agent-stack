@@ -2,6 +2,23 @@
 import type { BillFields, CallbackStatus, ConfirmedCallback, DocumentStatus, FinishedCall, OutboundAttempt } from "@canopy/core";
 
 export type OutboundReservation = OutboundAttempt & { earlyCallback?: FinishedCall };
+
+export interface BridgeCallRequest extends OutboundAttempt {
+  appVersion: number;
+  callerId: string;
+  dialBy: string;
+}
+
+export interface BridgeCallJob {
+  id: string;
+  request: BridgeCallRequest;
+}
+
+export interface BridgeCallCompletion {
+  request: BridgeCallRequest;
+  call: FinishedCall;
+}
+
 export interface AgentOutboundConfig {
   appVersion: number;
   connectionId: string;

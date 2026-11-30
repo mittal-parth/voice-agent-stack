@@ -40,6 +40,12 @@ jobs:
             SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
             SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" \
             pnpm test:e2e
+          NEXT_PUBLIC_SUPABASE_URL="$API_URL" \
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+            SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" \
+            CANOPY_E2E_BRIDGE=1 \
+            pnpm --filter @canopy/web test:e2e e2e/bridge.spec.ts
       - run: pnpm evals
         env:
           SARVAM_MODEL_API_KEY: ${{ secrets.SARVAM_MODEL_API_KEY }}
