@@ -78,11 +78,10 @@ export default async function AgentsPage({ searchParams }: PageProps<"/agents">)
               <Button variant="outline" disabled={!db || !key}>Connect Sarvam</Button>
             </form>
           )}
-          <ol className="checklist">
-            <li><a href="https://indus.sarvam.ai/samvaad" target="_blank" rel="noreferrer">Open Sarvam Voice Agents</a> and create an agent from a voice template or open an existing agent.</li>
-            <li>Commit a version and copy the agent ID from the agent menu.</li>
-            <li>Copy the outbound connection ID and caller ID, then link the agent here.</li>
-            <li>Add each selected capability in Sarvam as its track becomes available.</li>
+          <ol className="setup-steps">
+            <li><strong>Choose an agent</strong><p>Open a template or existing agent in <a href="https://indus.sarvam.ai/samvaad" target="_blank" rel="noreferrer">Sarvam Voice Agents ↗</a>.</p></li>
+            <li><strong>Commit a version</strong><p>Copy the agent ID from its menu.</p></li>
+            <li><strong>Link to Harbor</strong><p>Enter the connection ID and caller ID, then configure capabilities in Sarvam.</p></li>
           </ol>
         </Panel>
       </div>

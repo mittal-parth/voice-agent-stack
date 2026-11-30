@@ -1,6 +1,7 @@
 /** Display call audit findings, pre-dial decisions, and the active calling policy. */
 import { disclosureCapability, getCallingWindow, type AuditFinding } from "@canopy/core";
 import { Input, Button, DataTable, EmptyState, EvidencePanel, Panel, StatusPill, Transcript } from "@canopy/ui";
+import { Clock3, Download, Flag, ShieldOff } from "lucide-react";
 import Link from "next/link";
 import { repository } from "../../../lib/canopy";
 import { saveCompliancePolicy } from "./actions";
@@ -51,15 +52,20 @@ export default async function CompliancePage({ searchParams }: PageProps<"/compl
           ])} />}
       </Panel>
       {selected && <EvidencePanel title="Call evidence">
-        <p>{selected.calls.agents.name} · <time dateTime={selected.calls.finished_at}>
-          {date.format(new Date(selected.calls.finished_at))} IST
-        </time></p>
-        <p>Recorded outcome <strong>{selected.calls.outcome.replaceAll("_", " ")}</strong></p>
-        {selected.opted_out && <p>Added to the suppression list.</p>}
-        <ul className="checklist">{selected.findings.map((finding) => <li key={finding.code}>
-          <strong>{findingLabels[finding.code]}</strong>
-          {finding.excerpt && <p>{finding.excerpt}</p>}
-        </li>)}</ul>
+        <div className="evidence-meta">
+          <strong>{selected.calls.agents.name}</strong>
+          <span><Clock3 size={14} aria-hidden="true" /><time dateTime={selected.calls.finished_at}>{date.format(new Date(selected.calls.finished_at))} IST</time></span>
+          <span>Recorded outcome <StatusPill>{selected.calls.outcome.replaceAll("_", " ")}</StatusPill></span>
+        </div>
+        {selected.opted_out && <p className="suppression"><ShieldOff size={16} aria-hidden="true" />Added to the suppression list.</p>}
+        <section className="audit-findings">
+          <h3><Flag size={15} aria-hidden="true" /> Findings ({selected.findings.length})</h3>
+          <ul>{selected.findings.map((finding) => <li key={finding.code}>
+            <strong>{findingLabels[finding.code]}</strong>
+            {finding.excerpt && <blockquote>{finding.excerpt}</blockquote>}
+          </li>)}</ul>
+        </section>
+        <details className="evidence-transcript"><summary>Call transcript</summary>
         <Transcript turns={selected.calls.transcript.filter((turn) =>
           turn && typeof turn === "object" && (typeof turn.text === "string" || typeof turn.en_text === "string")
         ).map((turn) => ({
@@ -67,8 +73,9 @@ export default async function CompliancePage({ searchParams }: PageProps<"/compl
           text: typeof turn.text === "string" ? turn.text : undefined,
           en_text: typeof turn.en_text === "string" ? turn.en_text : undefined,
         }))} />
-        <a className="button button-outline" href={`/api/compliance/evidence/${selected.call_id}`}>
-          Export evidence JSON
+        </details>
+        <a className="button button-outline evidence-export" href={`/api/compliance/evidence/${selected.call_id}`}>
+          <Download size={15} aria-hidden="true" />Export evidence JSON
         </a>
       </EvidencePanel>}
     </div>}

@@ -278,6 +278,11 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     await inbox.getByRole("link", { name: optedOutCaller }).click();
     await expect(page.getByText("Added to the suppression list.")).toBeVisible();
     await expect(page.getByText("AI disclosure missing")).toBeVisible();
+    const transcript = page.getByText("mujhe call mat karna", { exact: true }).last();
+    await expect(transcript).toBeHidden();
+    await page.getByText("Call transcript", { exact: true }).click();
+    await expect(transcript).toBeVisible();
+    await page.getByText("Call transcript", { exact: true }).click();
     const prior = page.getByRole("region", { name: "Pre-dial decisions" });
     await expect(prior.getByRole("row").filter({ hasText: optedOutCaller })
       .getByText("Caller opted out of future calls")).toBeVisible();

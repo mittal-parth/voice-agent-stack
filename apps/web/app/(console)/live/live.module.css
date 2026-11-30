@@ -14,10 +14,12 @@
 
 .calls { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .calls button {
+  position: relative; isolation: isolate; overflow: hidden;
   width: 100%; display: flex; gap: .6rem; align-items: center; text-align: left;
   background: var(--panel); color: var(--pine); padding: .6rem; cursor: pointer;
 }
 .calls button[aria-pressed="true"], .calls button:hover { background: var(--sage); }
+.calls button > :global(.metric-tide) { height: 12%; }
 .calls small { display: block; color: var(--muted); }
 
 .callHeader {
@@ -28,11 +30,6 @@
 .callHeader h2 { font-size: clamp(1.35rem, 2.5vw, 2rem); margin: 0 0 .2rem; overflow-wrap: anywhere; }
 .callHeader p { margin: 0; color: var(--muted); }
 .callHeader > time { font-size: .85rem; color: var(--muted); }
-.stamp { flex: 0 0 clamp(3.25rem, 7vw, 5.25rem); aspect-ratio: 1; background-repeat: no-repeat; }
-.reminders { background-size: 967% 605%; background-position: 96.9% 17%; }
-.followUp { background-size: 1441% 902%; background-position: 20.07% 43.31%; }
-.support { background-size: 1441% 902%; background-position: 20.07% 57.48%; }
-
 .transcript {
   block-size: clamp(15rem, 46vh, 34rem);
   overflow-y: auto;
@@ -40,7 +37,7 @@
   border-top: 1px solid var(--line);
   scrollbar-gutter: stable;
 }
-.transcript:focus-visible { outline: 2px solid #507a59; outline-offset: 2px; }
+.transcript:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .transcript time { margin-left: .65rem; color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .transcript .transition { background: var(--paper); border-left-color: var(--pine); padding-block: .4rem; }
 .transcript .transition p { font-size: .86rem; }
@@ -54,7 +51,7 @@
 .mic, .floor { font-size: .9rem; margin: .7rem 0 0; }
 .mic { display: flex; align-items: center; gap: .55rem; }
 .mic span { width: .6rem; height: .6rem; border-radius: 50%; background: var(--muted); }
-.mic span[data-live="true"] { background: #2d7945; }
+.mic span[data-live="true"] { background: var(--accent); }
 .floor { color: var(--muted); }
 .controls { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding-top: .85rem; margin-top: .85rem; }
 .controls button { display: flex; gap: .5rem; align-items: center; justify-content: center; }

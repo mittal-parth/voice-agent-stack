@@ -15,7 +15,7 @@ export function Panel({ title, children }: PanelProps) {
 }
 
 export function StatusPill({ tone = "neutral", children }: StatusProps) {
-  return <Badge variant="secondary" className={`pill-${tone}`}>{children}</Badge>;
+  return <Badge variant="secondary" className={`pill pill-${tone}`}>{children}</Badge>;
 }
 
 export function EmptyState({ title, action, icon }: EmptyStateProps) {

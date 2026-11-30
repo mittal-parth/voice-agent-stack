@@ -23,10 +23,10 @@ export default async function ConsolePage({ searchParams }: PageProps<"/">) {
 
   // Efferd dashboard 3's four-card summary uses the same records as the console below.
   const metrics = [
-    ["Linked agents", agents.length],
-    ["Outbound ready", callableAgents.length],
-    ["Recent finished calls", calls.length],
-    ["Connected in recent calls", calls.filter((entry) => entry.outcome === "connected").length],
+    ["Linked agents", agents.length, null],
+    ["Outbound ready", callableAgents.length, agents.length],
+    ["Recent finished calls", calls.length, null],
+    ["Connected in recent calls", calls.filter((entry) => entry.outcome === "connected").length, calls.length],
   ] as const;
 
   return (
@@ -35,9 +35,13 @@ export default async function ConsolePage({ searchParams }: PageProps<"/">) {
       {typeof error === "string" && messages[error] && <p role="alert">{messages[error]}</p>}
       {queued && <p role="status">Call queued. <Link href="/live">Open live calls</Link> to listen after the caller answers.</p>}
       {!db && <p role="status">Connect the server to Supabase to load agents and calls.</p>}
-      <div className="metrics">{metrics.map(([label, value]) => (
-        <Card key={label}><CardHeader><CardTitle>{label}</CardTitle></CardHeader>
-          <CardContent>{db ? value : "—"}</CardContent></Card>
+      <div className="metrics">{metrics.map(([label, value, total]) => (
+        <Card key={label} className="metric-tile"><CardHeader><CardTitle>{label}</CardTitle></CardHeader>
+          <CardContent>{db ? value : "—"}
+            {db && total !== null && <small> of {total}</small>}
+          </CardContent>
+          {db && value > 0 && <div className="metric-tide" aria-hidden="true"
+            style={{ height: total ? `${10 + 50 * value / total}%` : "16%" }} />}</Card>
       ))}</div>
       <Panel title="Call now">
         {callableAgents.length === 0 ? (
