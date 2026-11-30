@@ -50,14 +50,14 @@ describe("finished call records", () => {
       .rejects.toMatchObject({ cause: { code: "55000" } });
     await expect(db.delete(calls).where(eq(calls.id, call.id)))
       .rejects.toMatchObject({ cause: { code: "55000" } });
-    await expect(client.exec("TRUNCATE calls")).rejects.toMatchObject({ code: "55000" });
+    await expect(client.exec("TRUNCATE calls, callbacks")).rejects.toMatchObject({ code: "55000" });
 
     const [stored] = await db.select().from(calls).where(eq(calls.id, call.id));
     expect(stored).toMatchObject(record);
   });
 
   it("denies direct access to app tables from Supabase client roles", async () => {
-    const tables = ["agents", "contacts", "calls", "call_events", "oauth_tokens", "settings"];
+    const tables = ["agents", "contacts", "calls", "call_events", "oauth_tokens", "settings", "callbacks"];
     for (const role of ["anon", "authenticated"]) {
       const { rows } = await client.query<{ table_name: string; can_select: boolean }>(
         "SELECT unnest($1::text[]) AS table_name, has_table_privilege($2, unnest($1::text[]), 'SELECT') AS can_select",

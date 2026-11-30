@@ -19,9 +19,10 @@ export function EmptyState({ title, action }: EmptyStateProps) {
   return <div className="empty-state"><p>{title}</p>{action && <div>{action}</div>}</div>;
 }
 
-export function DataTable({ headers, rows }: TableProps) {
+export function DataTable({ headers, rows, scrollLabel }: TableProps) {
+  const scrollRegion = scrollLabel ? { role: "region", "aria-label": scrollLabel, tabIndex: 0 } : undefined;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" {...scrollRegion}>
       <table>
         <thead><tr>{headers.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody>

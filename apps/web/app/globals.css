@@ -22,7 +22,7 @@ button, input, select { border-radius: .45rem; border: 1px solid var(--line); }
 input, select { padding: .52rem .7rem; color: var(--text); background: var(--panel); min-width: 0; }
 label { font-size: .9rem; font-weight: 600; }
 label input:not([type="checkbox"]), label select { display: block; width: 100%; margin-top: .3rem; }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #507a59; outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, .table-scroll:focus-visible { outline: 2px solid #507a59; outline-offset: 3px; }
 .button { padding: .55rem .9rem; min-height: 2.65rem; color: #fff; background: var(--pine); cursor: pointer; font-size: .92rem; font-weight: 650; }
 .button-outline { background: var(--panel); color: var(--pine); }
 .button:disabled { opacity: .6; cursor: not-allowed; }

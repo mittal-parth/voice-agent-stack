@@ -1,6 +1,7 @@
 /** Extension points for capability configuration, in-call tools and finished call processing. */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { callbackProposalInput, proposeCallback } from "./callbacks/slots";
 import type { Capability, FinishedCallHandler, StoredCall, Tool, ToolContext } from "./types";
 
 export const capabilities = new Map<string, Capability>();
@@ -42,6 +43,23 @@ export async function dispatchFinishedCall(call: StoredCall) {
 }
 
 // Track implementations fill in the Sarvam installation details for these capabilities.
-for (const id of ["callbacks", "documents", "takeover", "keypad"]) {
+for (const id of ["documents", "takeover", "keypad"]) {
   capabilities.set(id, { id, settings: z.object({}), sarvam: { tools: [], variables: [], promptSnippet: "" } });
 }
+
+capabilities.set("callbacks", {
+  id: "callbacks",
+  settings: z.object({}),
+  sarvam: {
+    tools: ["propose_callback"],
+    variables: ["callback_requested", "callback_phrase", "callback_slot", "callback_proposal", "callback_reason", "language"],
+    promptSnippet: "When a caller requests a callback, send their original time phrase and language to propose_callback. Ask the returned question and wait for the caller's approval. On approval, save callback_requested=true, the original callback_phrase, the exact returned slot as callback_slot and proposal as callback_proposal, the reason as callback_reason, and the language. Leave callback_requested=false if they do not confirm. For a follow-up, use the supplied callback_reason to resume the conversation.",
+  },
+});
+registerTool("propose_callback", {
+  input: callbackProposalInput,
+  run: (input, context) => {
+    if (!context.authorizationSecret) throw new Error("Callback proposal signing is unavailable");
+    return proposeCallback(input, context.authorizationSecret);
+  },
+});
