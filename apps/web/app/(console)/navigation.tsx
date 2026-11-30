@@ -1,12 +1,13 @@
 "use client";
 
 /** Render the track navigation and mark the current page for assistive technology. */
-import { Bot, CalendarClock, Files, LayoutDashboard, PanelsTopLeft, ShieldCheck } from "lucide-react";
+import { Bot, CalendarClock, Files, LayoutDashboard, PanelsTopLeft, Phone, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const nav = [
   ["/", "Overview", LayoutDashboard],
+  ["/live", "Live calls", Phone],
   ["/callbacks", "Callbacks", CalendarClock],
   ["/compliance", "Compliance", ShieldCheck],
   ["/documents", "Documents", Files],

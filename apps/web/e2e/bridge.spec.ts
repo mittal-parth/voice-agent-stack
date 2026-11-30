@@ -40,6 +40,7 @@ test("gates bridge calls and stores one immutable record across completion retri
     await page.getByRole("button", { name: "Call now" }).click();
     await expect(page.getByText(/Call queued/)).toBeVisible();
     expect((await request.post(endpoint)).status()).toBe(401);
+    expect((await request.get("/api/bridge/live")).status()).toBe(401);
     const claims = await Promise.all([request.post(endpoint, { headers }), request.post(endpoint, { headers })]);
     expect(claims.map((claim) => claim.status()).sort()).toEqual([200, 204]);
     const job = await claims.find((claim) => claim.ok() && claim.status() === 200)!.json();
@@ -56,7 +57,12 @@ test("gates bridge calls and stores one immutable record across completion retri
       status: "connected", interaction_id: "fixture-sdk-interaction",
       start_datetime: new Date(finish.getTime() - 60_000).toISOString().replace("Z", "+00:00"),
       end_datetime: finish.toISOString().replace("Z", "+00:00"),
-      interaction_transcript: [{ role: "agent", text: "This is an AI assistant." }],
+      interaction_transcript: [
+        { role: "agent", text: "This is an AI assistant." },
+        { role: "handoff", event: "takeover", text: "Supervisor took over", at: finish.toISOString() },
+        { role: "user", text: "I can hear you through my blue headphones.", at: finish.toISOString() },
+        { role: "handoff", event: "hand_back", text: "Agent resumed", context: "The caller has blue headphones.", at: finish.toISOString() },
+      ],
     };
     expect((await request.put(completion, { data: payload })).status()).toBe(401);
     const results = await Promise.all([

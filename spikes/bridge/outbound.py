@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import base64
+from contextlib import suppress
 import io
 import os
 from datetime import datetime, timezone
@@ -20,9 +21,9 @@ from pydantic import SecretStr
 from sarvam_conv_ai_sdk import AsyncSamvaadAgent, InteractionConfig, InteractionType
 from sarvam_conv_ai_sdk.messages.types import AudioEncoding, Role, ServerMsgType, UserIdentifierType
 
+from supervision import FRAME_BYTES, RATE, Supervision, handoff_context, handoff_tone, now, speak
 
-RATE = 16000
-FRAME_BYTES = RATE * 2 // 50
+
 PHONE_IDENTITY = "test-phone"
 
 
@@ -34,7 +35,7 @@ def settings(worker=False):
     for path in (root / ".env", root / ".env.local", spike / ".env"):
         values.update({name: value for name, value in dotenv_values(path).items() if value})
     values.update(os.environ)
-    required = dotenv_values(spike / ".env.example").keys() - {"SARVAM_APP_VERSION", "CANOPY_BRIDGE_SECRET", "CANOPY_PUBLIC_URL"}
+    required = dotenv_values(spike / ".env.example").keys() - {"SARVAM_APP_VERSION", "SARVAM_MODEL_API_KEY", "CANOPY_BRIDGE_SECRET", "CANOPY_PUBLIC_URL"}
     if worker:
         required = (required - {"SARVAM_APP_ID", "CIRCUIT_TEST_PHONE"}) | {"CANOPY_BRIDGE_SECRET", "CANOPY_PUBLIC_URL"}
     missing = sorted(name for name in required if not values.get(name))
@@ -90,7 +91,8 @@ async def run_call(config, job=None):
     request = job["request"] if job else None
     room = rtc.Room()
     source = rtc.AudioSource(RATE, 1, queue_size_ms=80)
-    replies = asyncio.Queue(maxsize=32)
+    agent_track = rtc.LocalAudioTrack.create_audio_track("Sarvam", source)
+    replies = asyncio.Queue(maxsize=64)
     phone_audio = asyncio.get_running_loop().create_future()
     finished = asyncio.Event()
     ready = asyncio.Event()
@@ -105,12 +107,40 @@ async def run_call(config, job=None):
     transcript = []
     outcome = "failed"
     stage = "LiveKit room connection"
+    supervisor = None
+    agent = None
+    session = 0
+    buffering_context = False
+    context_heard = None
+    accept_caller = False
+    ordinary_playback = False
+    sarvam_end = asyncio.Event()
+
+    def clear_replies():
+        """Invalidate pending SDK chunks and clear the LiveKit audio source."""
+        nonlocal generation
+        generation += 1
+        while not replies.empty():
+            replies.get_nowait()
+            replies.task_done()
+        source.clear_queue()
+
+    def pause():
+        """Stop forwarding caller audio and silence Sarvam before granting the mic."""
+        nonlocal accept_caller, ordinary_playback, speech_ended_at, buffering_context, context_heard
+        accept_caller = ordinary_playback = buffering_context = False
+        context_heard = None
+        speech_ended_at = None
+        agent_track.mute()
+        clear_replies()
 
     @room.on("track_subscribed")
-    def track_subscribed(track, _publication, participant):
+    def track_subscribed(track, publication, participant):
         if (participant.identity == PHONE_IDENTITY and track.kind == rtc.TrackKind.KIND_AUDIO
                 and not phone_audio.done()):
             phone_audio.set_result(track)
+        elif supervisor and publication.source == rtc.TrackSource.SOURCE_MICROPHONE:
+            supervisor.mic_subscribed(track, publication, participant.identity)
 
     @room.on("participant_disconnected")
     def participant_disconnected(participant):
@@ -123,81 +153,174 @@ async def run_call(config, job=None):
 
     async def on_audio(message):
         """Queue replies without blocking Sarvam's event receiver."""
-        if not message.audio_base64:
+        if not message.audio_base64 or not (ordinary_playback or context_heard and context_heard.is_set()):
             return
         if message.format != AudioEncoding.LINEAR16:
             raise ValueError("Sarvam returned an unsupported audio format.")
         pcm = reply_pcm(message)
         if pcm:
-            replies.put_nowait((generation, pcm))
+            with suppress(asyncio.QueueFull):
+                replies.put_nowait((generation, pcm))
 
     async def on_event(event):
         """Apply Sarvam's conversation events to playback and timing."""
-        nonlocal generation, speech_ended_at, interruptions, interaction_id
+        nonlocal speech_ended_at, interruptions, interaction_id
         if event.type == ServerMsgType.INTERACTION_CONNECTED:
-            interaction_id = event.interaction_id
+            interaction_id = interaction_id or event.interaction_id
             ready.set()
             print("Sarvam voice session connected.")
         elif event.type == ServerMsgType.USER_SPEECH_END:
             speech_ended_at = monotonic()
-        elif event.type == ServerMsgType.USER_INTERRUPT:
+        elif event.type == ServerMsgType.USER_INTERRUPT and ordinary_playback:
             started_at = monotonic()
-            generation += 1
             interruptions += 1
-            while not replies.empty():
-                replies.get_nowait()
-            source.clear_queue()
+            clear_replies()
             print(f"Sarvam interruption; worker queue cleared in {(monotonic() - started_at) * 1000:.0f} ms.")
         elif event.type == ServerMsgType.INTERACTION_END:
-            finished.set()
+            sarvam_end.set()
 
     async def on_transcript(turn):
         """Keep final SDK turns for Canopy's call audit."""
-        if turn.role in (Role.BOT, Role.USER) and turn.content.strip():
-            transcript.append({"role": "agent" if turn.role == Role.BOT else "user", "text": turn.content})
+        if buffering_context and turn.role == Role.USER and turn.content.strip():
+            context_heard.set()
+            return
+        if ordinary_playback or (buffering_context and context_heard.is_set()):
+            if turn.role in (Role.BOT, Role.USER) and turn.content.strip():
+                transcript.append({"role": "agent" if turn.role == Role.BOT else "user",
+                                   "text": turn.content, "at": now()})
 
     async def play_replies():
         """Publish short frames so playback can stop as soon as Sarvam asks."""
         nonlocal reply_frames, speech_ended_at
         while True:
             reply_generation, pcm = await replies.get()
-            for offset in range(0, len(pcm), FRAME_BYTES):
-                if reply_generation != generation:
-                    break
-                chunk = pcm[offset:offset + FRAME_BYTES]
-                await source.capture_frame(rtc.AudioFrame(chunk, RATE, 1, len(chunk) // 2))
-                reply_frames += 1
-                if reply_frames == 1:
-                    print("First Sarvam audio frame published to LiveKit.")
-                if speech_ended_at is not None:
-                    print(f"Sarvam end-of-speech event to worker playback: {(monotonic() - speech_ended_at) * 1000:.0f} ms.")
-                    speech_ended_at = None
+            try:
+                for offset in range(0, len(pcm), FRAME_BYTES):
+                    if reply_generation != generation:
+                        break
+                    chunk = pcm[offset:offset + FRAME_BYTES]
+                    await source.capture_frame(rtc.AudioFrame(chunk, RATE, 1, len(chunk) // 2))
+                    reply_frames += 1
+                    if reply_frames == 1:
+                        print("First Sarvam audio frame published to LiveKit.")
+                    if speech_ended_at is not None:
+                        print(f"Sarvam end-of-speech event to worker playback: {(monotonic() - speech_ended_at) * 1000:.0f} ms.")
+                        speech_ended_at = None
+            finally:
+                replies.task_done()
 
     async def relay_caller():
         """Forward continuous phone audio to Sarvam, including pauses."""
         nonlocal caller_frames
         async for event in stream:
-            await agent.send_audio(event.frame.data.tobytes())
+            pcm = event.frame.data.tobytes()
+            if supervisor and supervisor.floor == "supervisor":
+                supervisor.capture("user", pcm)
+            if not accept_caller or not agent or not agent.is_connected():
+                continue
+            await agent.send_audio(pcm)
             caller_frames += 1
             if caller_frames == 1:
                 print("First caller audio frame sent to Sarvam.")
 
-    version = request["appVersion"] if request else config.get("SARVAM_APP_VERSION")
-    agent = AsyncSamvaadAgent(
-        api_key=SecretStr(config["SARVAM_API_KEY"]),
-        config=InteractionConfig(
-            org_id=config["SARVAM_ORG_ID"], workspace_id=config["SARVAM_WORKSPACE_ID"],
-            app_id=request["sarvamAgentId"] if request else config["SARVAM_APP_ID"],
-            version=int(version) if version else None,
-            user_identifier=room_name, user_identifier_type=UserIdentifierType.CUSTOM,
-            interaction_type=InteractionType.CALL, sample_rate=RATE,
-        ),
-        audio_callback=on_audio, event_callback=on_event,
-        transcript_callback=on_transcript if job else None,
-    )
+    async def start_agent(recap=False):
+        """Open an SDK session without touching the SIP participant or room."""
+        nonlocal agent, session, accept_caller, ordinary_playback, buffering_context, context_heard
+        session += 1
+        epoch = session
+        previous = agent
+        if previous is not None:
+            await asyncio.wait_for(previous.stop(), 3)
+        sarvam_end.clear()
+        buffering_context = bool(recap)
+        context_heard = asyncio.Event() if recap else None
+        accept_caller = False
+        ordinary_playback = not recap
+
+        def current(callback):
+            async def deliver(message):
+                if epoch == session:
+                    await callback(message)
+            return deliver
+
+        version = request["appVersion"] if request else config.get("SARVAM_APP_VERSION")
+        agent = AsyncSamvaadAgent(
+            api_key=SecretStr(config["SARVAM_API_KEY"]),
+            config=InteractionConfig(
+                org_id=config["SARVAM_ORG_ID"], workspace_id=config["SARVAM_WORKSPACE_ID"],
+                app_id=request["sarvamAgentId"] if request else config["SARVAM_APP_ID"],
+                version=int(version) if version else None,
+                user_identifier=room_name, user_identifier_type=UserIdentifierType.CUSTOM,
+                interaction_type=InteractionType.CALL, sample_rate=RATE,
+            ),
+            audio_callback=current(on_audio), event_callback=current(on_event),
+            transcript_callback=current(on_transcript) if job else None,
+        )
+        await asyncio.wait_for(agent.start(), 12)
+        if not await agent.wait_for_connect(8):
+            raise RuntimeError("Sarvam SDK did not connect.")
+        accept_caller = not recap
+
+    async def watch_agent():
+        """Keep a dead SDK socket from ending a live supervisor segment."""
+        while not finished.is_set():
+            if accept_caller and agent and (sarvam_end.is_set() or not agent.is_connected()):
+                with suppress(TimeoutError):
+                    async with asyncio.timeout(2):
+                        await replies.join()
+                        await source.wait_for_playout()
+                finished.set()
+                return
+            await asyncio.sleep(0.25)
+
+    async def hold():
+        """Play a brief transition tone once the supervisor mic has been revoked."""
+        agent_track.unmute()
+        await replies.put((generation, handoff_tone()))
+
+    async def resume(human, took_over):
+        """Reconnect with a spoken recap when CALL mode cannot accept text history."""
+        nonlocal accept_caller, ordinary_playback, buffering_context, context_heard
+        agent_track.unmute()
+        if not took_over and agent.is_connected() and not sarvam_end.is_set():
+            accept_caller = ordinary_playback = True
+            return None
+        if human:
+            try:
+                context = await handoff_context(models, transcript, human)
+                language = next((turn.get("language") for turn in reversed(human)
+                                 if turn["role"] == "user" and turn.get("language")), None)
+                pcm = await speak(models, context, language)
+                if agent.is_connected() and not sarvam_end.is_set():
+                    buffering_context = True
+                    context_heard = asyncio.Event()
+                    prelude = b""
+                else:
+                    await start_agent(recap=True)
+                    # Let the new SDK session greet privately before sending the recap.
+                    prelude = bytes(RATE * 2 * 4)
+                pcm = prelude + pcm + bytes(RATE * 2)
+                for offset in range(0, len(pcm), FRAME_BYTES):
+                    await agent.send_audio(pcm[offset:offset + FRAME_BYTES])
+                    await asyncio.sleep(.02)
+                await asyncio.wait_for(context_heard.wait(), 3)
+                buffering_context = False
+                accept_caller = ordinary_playback = True
+                context_heard = None
+                return context
+            except Exception as error:
+                print(f"Could not send handoff context ({type(error).__name__}).")
+                clear_replies()
+        await start_agent()
+        return None
+
     async with api.LiveKitAPI(
         config["LIVEKIT_URL"], config["LIVEKIT_API_KEY"], config["LIVEKIT_API_SECRET"],
-    ) as livekit:
+    ) as livekit, httpx.AsyncClient(
+        base_url="https://api.sarvam.ai",
+        headers={"api-subscription-key": config.get("SARVAM_MODEL_API_KEY", "")},
+        timeout=httpx.Timeout(7),
+    ) as models:
         try:
             token = (api.AccessToken(config["LIVEKIT_API_KEY"], config["LIVEKIT_API_SECRET"])
                      .with_identity("canopy-bridge")
@@ -206,7 +329,7 @@ async def run_call(config, job=None):
             room_connected = True
             stage = "LiveKit room isolation"
             await asyncio.wait_for(isolate_bridge_room(livekit, room_name), 10)
-            await room.local_participant.publish_track(rtc.LocalAudioTrack.create_audio_track("Sarvam", source))
+            await room.local_participant.publish_track(agent_track)
             if request and datetime.now(timezone.utc) >= datetime.fromisoformat(request["dialBy"]):
                 raise RuntimeError("The approved dial window expired during setup.")
             print("LiveKit room ready. Dialing the test phone now.")
@@ -217,7 +340,7 @@ async def run_call(config, job=None):
                 sip_number=request["callerId"] if request else "",
                 room_name=room_name, participant_identity=PHONE_IDENTITY,
                 wait_until_answered=True,
-                ringing_timeout={"seconds": 30}, max_call_duration={"seconds": 90},
+                ringing_timeout={"seconds": 30}, max_call_duration={"seconds": 180},
             )), 38)
             started_at = datetime.now(timezone.utc).isoformat()
             outcome = "connected"
@@ -231,17 +354,27 @@ async def run_call(config, job=None):
                 track=track, sample_rate=RATE, num_channels=1, frame_size_ms=20, capacity=100,
             )
             stage = "Sarvam SDK connection after answer"
-            await asyncio.wait_for(agent.start(), 12)
-            if not await agent.wait_for_connect(8):
-                raise RuntimeError("Sarvam SDK did not connect.")
+            await start_agent()
             stage = "audio relay"
             tasks = [
                 asyncio.create_task(play_replies()),
                 asyncio.create_task(relay_caller()),
                 asyncio.create_task(finished.wait()),
-                asyncio.create_task(agent.wait_for_disconnect()),
+                asyncio.create_task(watch_agent()),
             ]
-            done, _ = await asyncio.wait(tasks, timeout=90, return_when=asyncio.FIRST_COMPLETED)
+            if job:
+                supervisor = Supervision(room, livekit, room_name,
+                                          models if config.get("SARVAM_MODEL_API_KEY") else None,
+                                          transcript, pause, hold, resume, finished)
+                room.local_participant.register_rpc_method("canopy.supervise", supervisor.rpc)
+                tasks.append(asyncio.create_task(supervisor.watch()))
+                try:
+                    await asyncio.wait_for(livekit.room.update_room_metadata(api.UpdateRoomMetadataRequest(
+                        room=room_name, metadata="canopy-live:" + started_at,
+                    )), 3)
+                except Exception as error:
+                    print(f"Could not advertise this live call ({type(error).__name__}).")
+            done, _ = await asyncio.wait(tasks, timeout=180, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 task.result()
             print(f"Call ended. Caller frames: {caller_frames}. Reply frames: {reply_frames}. Interruptions: {interruptions}.")
@@ -261,7 +394,11 @@ async def run_call(config, job=None):
             await asyncio.gather(*tasks, return_exceptions=True)
             if stream is not None:
                 await stream.aclose()
-            await agent.stop()
+            if supervisor:
+                finished.set()
+                await supervisor.close()
+            if agent:
+                await agent.stop()
             await room.disconnect()
             await source.aclose()
             if room_connected:
@@ -274,7 +411,8 @@ async def run_call(config, job=None):
         return {
             "status": outcome, "start_datetime": started_at,
             "end_datetime": datetime.now(timezone.utc).isoformat(),
-            "interaction_id": interaction_id, "interaction_transcript": transcript,
+            "interaction_id": interaction_id,
+            "interaction_transcript": sorted(transcript, key=lambda turn: turn["at"]),
         }
     return bool(ready.is_set() and caller_frames and reply_frames)
 

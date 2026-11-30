@@ -17,3 +17,13 @@ The caller heard two distinct voices at the greeting. A follow-up probe found an
 Sarvam reported `AGENT_ENDS` after 33.27 seconds on the retry. The last agent turn was a check that the caller could hear it, consistent with a silence nudge. The trace did not identify a specific end reason. The worker now starts the Sarvam session after the carrier reports answer and the phone audio track is ready. A simulated dial verified that an unanswered call never starts a Sarvam session.
 
 The live pickup retry confirmed that the carrier reported answer before Sarvam connected and before the first agent audio frame was published. The caller confirmed the call worked. It ended after 25.6 seconds, so this run did not verify a call past 33 seconds. Completion replay left one new call record and one audit. The local calling-window exception was removed.
+
+## Track D1 supervisor checks
+
+The controlled handset call reached the browser's listening and supervisor states. The caller heard the supervisor, the hold message and the resumed Sarvam agent on the same connection. The caller reported a brief overlap at takeover. Saaras captured the new fact during the human segment, but the resumed agent's handset reply did not repeat it. Completion replay left one call record and one audit for the attempt.
+
+The worker now waits for in-flight audio before granting the supervisor mic, and the recap asks the agent to confirm what the caller said. A follow-up with a synthetic LiveKit caller ran through the same console, room worker and Sarvam SDK without a carrier dial. The agent repeated the fact after hand-back, and completion replay again left one call record and one audit.
+
+The final controlled LiveKit → Vobiz call passed the pre-dial gate. Sarvam used a fresh SDK session after hand-back, repeated the headphones fact, and published its reply into the original room while the same phone participant stayed connected. The browser showed the takeover, returning and resumed states. Replaying completion twice left one connected call record with its original pre-dial decision and one audit.
+
+The caller confirmed the final hand-back felt smooth and identified the separate spoken hold voice as confusing. The bridge now plays a brief tone, and the supervisor view prompts the human to tell the caller before handing back.
