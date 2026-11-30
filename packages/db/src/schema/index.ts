@@ -63,3 +63,5 @@ export const settings = pgTable("settings", {
 
 export { callbacks } from "./callbacks";
 export { callAudits, complianceDecisions, contactSuppressions, dialLists } from "./compliance";
+
+export { documents } from "./documents";

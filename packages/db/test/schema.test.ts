@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { agents, calls } from "../src/schema";
+import { agents, calls, documents } from "../src/schema";
 
 const client = new PGlite();
 const db = drizzle(client);
@@ -58,7 +58,7 @@ describe("finished call records", () => {
 
   it("denies direct access to app tables from Supabase client roles", async () => {
     const tables = ["agents", "contacts", "calls", "call_events", "oauth_tokens", "settings", "callbacks", "compliance_decisions",
-      "call_audits", "contact_suppressions", "dial_lists"];
+      "call_audits", "contact_suppressions", "dial_lists", "documents"];
     for (const role of ["anon", "authenticated"]) {
       const { rows } = await client.query<{ table_name: string; can_select: boolean }>(
         "SELECT unnest($1::text[]) AS table_name, has_table_privilege($2, unnest($1::text[]), 'SELECT') AS can_select",
@@ -98,4 +98,19 @@ it("records blocked decisions, enforces the reserved attempt cap, and applies an
     .toEqual([{ opted_out: true }]);
   expect((await client.query("SELECT allowed FROM compliance_decisions WHERE phone_number = $1", [phone])).rows)
     .toHaveLength(6);
+});
+
+describe("document requests", () => {
+  it("persists one upload request per interaction with upload disabled for public roles", async () => {
+    const interactionId = "synthetic/bill-1";
+    const record = { interactionId, expiresAt: new Date("2026-03-01T09:15:00Z") };
+    const [stored] = await db.insert(documents).values(record).returning();
+    expect(stored).toMatchObject({ ...record, status: "awaiting_upload", providerJobId: null });
+    await expect(db.insert(documents).values(record)).rejects.toMatchObject({ cause: { code: "23505" } });
+
+    const { rows } = await client.query(
+      "SELECT has_table_privilege('authenticated', 'public.documents', 'INSERT') AS client_insert, has_table_privilege('service_role', 'public.documents', 'INSERT') AS server_insert",
+    );
+    expect(rows).toEqual([{ client_insert: false, server_insert: true }]);
+  });
 });

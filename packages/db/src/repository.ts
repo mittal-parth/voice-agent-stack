@@ -4,6 +4,8 @@ import { createComplianceRepository } from "./compliance";
 import type { CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
 import type { AgentOutboundConfig, ConsoleAgent, ConsoleCall, OutboundReservation, QueuedCallback } from "./types";
 
+import { createDocumentRepository } from "./documents";
+
 export type * from "./types";
 
 const agentIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -18,6 +20,7 @@ export function createCanopyRepository(url: string, secretKey: string) {
 
   return {
     ...createComplianceRepository(db),
+    ...createDocumentRepository(db),
 
     /** Read one supervisor's encrypted OAuth connection. */
     async readMcpConnection(supervisorId: string): Promise<string | null> {

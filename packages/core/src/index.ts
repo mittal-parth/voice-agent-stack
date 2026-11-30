@@ -9,3 +9,9 @@ export {
   capabilities, dispatchFinishedCall, dispatchTool, finishedCallHandlers, isToolAuthorized, registerTool,
 } from "./registry";
 export type * from "./types";
+export { billExtractionSchema, billFields, billVariables, documentCallInput, readBillFields } from "./documents/bill";
+export {
+  canUploadDocument, documentIdFromToken, documentPhotoMaxBytes, documentUploadLifetimeMs,
+  documentUploadToken, documentPhotoType,
+} from "./documents/upload";
+export type * from "./types/documents";
