@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { GateDecision } from "./compliance";
 
 export type * from "./compliance";
+export type * from "./bridge";
 
 export interface Capability {
   id: string;

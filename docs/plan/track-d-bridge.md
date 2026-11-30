@@ -2,18 +2,16 @@
 
 Live monitoring and takeover on any call, hand-back with full context, and secure keypad input. Starts after Spike S passes.
 
-**Owns:** `apps/bridge/`, `packages/core/src/bridge/`, `packages/db/src/schema/bridge.ts`, `apps/web/app/(console)/live/`, `apps/web/app/(console)/softphone/`, `apps/web/app/api/bridge/`.
-**Contract:** the bridge's events and commands are defined in `packages/core/src/types/bridge.ts` and exported as a JSON Schema; the Python types are generated from it.
-
 ## D1: monitor, take over, hand back
 
-1. Promote the spike's LiveKit setup to real config: trunks, dispatch rules, a Sarvam custom SIP connection used by every agent.
-2. Bridge worker (Python, `livekit-agents`, AWS ap-south-1): joins each room and transcribes each participant with Saaras streaming. Posts events (started, turn, takeover, hand-back, ended) to `/api/bridge/events`.
-3. Live wall: active rooms from the LiveKit API (polled every 2 s), with Listen, Take over and Hand back.
-4. Take over: mute the Sarvam participant's track on the server and publish the supervisor's microphone from the browser.
-5. Hand back: summarise the whole conversation, including the human part; hang up the Sarvam leg; place an Instant Outbound with the summary. The bridge sees the room is waiting for hand-back and joins the new Sarvam leg to it instead of dialling Vobiz.
-6. Softphone page: join a room as the caller, for development and e2e.
-7. Handoff log and score: was context passed, how long the caller waited, did they repeat themselves, why it was handed over.
+Call now evaluates and reserves the pre-dial decision before the worker claims a job. The worker keeps one LiveKit room, one Vobiz SIP participant and one Canopy call ID for the entire attempt. It connects the Sarvam Voice Agents SDK after pickup and publishes agent audio into the room.
+
+- **Listen.** The authenticated Live calls wall discovers answered bridge rooms. The web server grants a short-lived, room-scoped listener token. The supervisor hears the caller and agent with their microphone off.
+- **Take over.** The browser checks local microphone permission first. The worker mutes the agent track, invalidates buffered SDK audio, and grants microphone publication to one supervisor. The worker confirms the floor once the microphone track arrives. Missing microphones, lost connections and expired supervisor leases trigger automatic return.
+- **Hand back.** The supervisor tells the caller they’re handing back before selecting the action. The worker revokes microphone publication, plays a brief hold tone, and transcribes the caller and supervisor separately with Saaras. It summarizes the transcript into a short recap. The pinned SDK exposes `send_text()`, but a synthetic CALL probe yielded no response to it. A PCM probe produced a spoken response referencing the supplied fact. The bridge therefore synthesizes the recap and sends it through `send_audio()`, without playing the recap itself on the phone. If the original SDK session has ended, the worker starts a fresh session inside the same room.
+- **Evidence.** The live and immutable final transcript carry the timestamped floor transitions, the human turns, and any recap the SDK accepted. The existing completion endpoint seals the first result and preserves one call record and audit across retries.
+
+Configure the web app and worker with the same LiveKit project and bridge secret. The worker needs `SARVAM_MODEL_API_KEY` for takeover and hand-back. Start the local worker with `python spikes/bridge/outbound.py --worker`. Open **Live calls** after the caller answers. The local worker allows up to three minutes per phone call.
 
 ## D2: keypad input
 
@@ -24,8 +22,7 @@ Live monitoring and takeover on any call, hand-back with full context, and secur
 
 ## Tests
 
-- Unit (pytest): room state machine, catching the hand-back call, digit buffer and timeout.
-- Unit (Vitest): summary prompt, handoff scoring.
-- Eval: hand-back summaries keep every key fact (at least 90%).
-- e2e: two browser softphones (caller and supervisor) against a real LiveKit room with Sarvam → take over → hand back → the agent resumes with context.
-- Manual (real phone): takeover with hand-back; a keypad PIN shows "verified" and no digits appear anywhere.
+- `python -m unittest discover -s spikes/bridge -v` covers floor ownership, context capture, missing microphones and supervisor disconnect.
+- The opt-in Playwright bridge fixture exercises authenticated Call now, the pre-dial gate, and concurrent completion replay against disposable Supabase.
+- The controlled phone check uses the stored LiveKit/Vobiz trunk and a configured test handset. It checks listen, takeover, hand-back, fact retention, and call/audit counts after replay.
+- D2 verification covers keypad handling and confirms captured digits never reach the transcript or logs.

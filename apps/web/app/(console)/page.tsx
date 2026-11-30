@@ -33,7 +33,7 @@ export default async function ConsolePage({ searchParams }: PageProps<"/">) {
     <>
       <header className="page-header"><h1>Overview</h1></header>
       {typeof error === "string" && messages[error] && <p role="alert">{messages[error]}</p>}
-      {queued && <p role="status">Call queued. Refresh this page after the call ends.</p>}
+      {queued && <p role="status">Call queued. <Link href="/live">Open live calls</Link> to listen after the caller answers.</p>}
       {!db && <p role="status">Connect the server to Supabase to load agents and calls.</p>}
       <div className="metrics">{metrics.map(([label, value]) => (
         <Card key={label}><CardHeader><CardTitle>{label}</CardTitle></CardHeader>
