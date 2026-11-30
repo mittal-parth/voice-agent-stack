@@ -1,6 +1,7 @@
 "use server";
 
 /** Console actions for supervisor sessions, agent linking and outbound calls. */
+import { randomUUID } from "node:crypto";
 import { capabilities, phoneNumber } from "@canopy/core";
 import { createMcpAgent, installMcpCapability, type SarvamOAuthState } from "@canopy/sarvam";
 import { revalidatePath } from "next/cache";
@@ -57,13 +58,17 @@ export async function saveCapabilities(form: FormData) {
   redirect("/agents?saved=1");
 }
 
-/** Queue one outbound attempt and bind its callback to Sarvam's attempt ID. */
+/** Screen the recipient before queuing one outbound call. */
 export async function callNow(form: FormData) {
   await requireSupervisor();
   const db = repository();
-  const sarvam = voiceAgents();
-  const callback = outboundWebhook();
-  if (!db || !sarvam || !callback) redirect("/?error=call-config");
+  const bridgeEnabled = Boolean(process.env.CANOPY_BRIDGE_SECRET || process.env.CANOPY_BRIDGE_CALLER_ID);
+  const bridgeCallerId = phoneNumber.safeParse(process.env.CANOPY_BRIDGE_CALLER_ID);
+  const sarvam = bridgeEnabled ? null : voiceAgents();
+  const callback = bridgeEnabled ? null : outboundWebhook();
+  if (!db || (bridgeEnabled ? !process.env.CANOPY_BRIDGE_SECRET || !bridgeCallerId.success : !sarvam || !callback)) {
+    redirect("/?error=call-config");
+  }
 
   const agentId = form.get("agentId");
   const recipient = phoneNumber.safeParse(form.get("phoneNumber"));
@@ -71,11 +76,21 @@ export async function callNow(form: FormData) {
   const agent = await db.getAgent(agentId);
   if (!agent?.outbound_config) redirect("/?error=invalid-call");
 
-  const gateDecision = await gateOutboundContact(db, agent, recipient.data, "call_now").catch(() => null);
+  const dialBy = new Date(Date.now() + 60_000).toISOString();
+  const gateDecision = await gateOutboundContact(db, agent, recipient.data, "call_now", {
+    callerId: bridgeEnabled ? bridgeCallerId.data : undefined,
+  }).catch(() => null);
   if (!gateDecision) redirect("/?error=call-config");
   if (!gateDecision.allowed) redirect("/?error=blocked");
   try {
-    await sendOutbound(db, sarvam, callback, agent, recipient.data, gateDecision);
+    if (bridgeEnabled && bridgeCallerId.success) {
+      await db.queueBridgeCall(randomUUID(), {
+        sarvamAgentId: agent.sarvam_agent_id, appVersion: agent.outbound_config.appVersion,
+        phoneNumber: recipient.data, callerId: bridgeCallerId.data, gateDecision, dialBy,
+      });
+    } else if (sarvam && callback) {
+      await sendOutbound(db, sarvam, callback, agent, recipient.data, gateDecision);
+    }
   } catch {
     redirect("/?error=call-unconfirmed");
   }
