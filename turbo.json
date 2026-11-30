@@ -18,6 +18,10 @@
         "SARVAM_MODEL_API_KEY",
         "SARVAM_WEBHOOK_SECRET",
         "CANOPY_PUBLIC_URL",
+        "CANOPY_BRIDGE_*",
+        "LIVEKIT_URL",
+        "LIVEKIT_API_KEY",
+        "LIVEKIT_API_SECRET",
         "CANOPY_TEST_SARVAM_ORIGIN",
         "CANOPY_MCP_TOKEN_KEY"
       ]
@@ -60,6 +64,7 @@
       "cache": false,
       "passThroughEnv": [
         "CANOPY_E2E_WEB_PORT",
+        "CANOPY_E2E_BRIDGE",
         "NEXT_PUBLIC_SUPABASE_*",
         "SUPABASE_SERVICE_ROLE_KEY",
         "BINDU_DEV_EMAIL",
