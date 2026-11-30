@@ -1,12 +1,13 @@
 "use server";
 
 /** Console actions for supervisor sessions, agent linking and outbound calls. */
-import { checkContact, capabilities, phoneNumber } from "@canopy/core";
+import { capabilities, phoneNumber } from "@canopy/core";
 import { createMcpAgent, installMcpCapability, type SarvamOAuthState } from "@canopy/sarvam";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAuthClient, requireSupervisor } from "../../lib/auth";
 import { repository, voiceAgents } from "../../lib/canopy";
+import { gateOutboundContact } from "../../lib/compliance";
 import { outboundWebhook, sendOutbound } from "../../lib/outbound";
 import { connectionExpiry, oauthKey, openConnection, sealConnection } from "../../lib/sarvam-connect";
 
@@ -70,7 +71,8 @@ export async function callNow(form: FormData) {
   const agent = await db.getAgent(agentId);
   if (!agent?.outbound_config) redirect("/?error=invalid-call");
 
-  const gateDecision = checkContact({ agentId: agent.id, phoneNumber: recipient.data });
+  const gateDecision = await gateOutboundContact(db, agent, recipient.data, "call_now").catch(() => null);
+  if (!gateDecision) redirect("/?error=call-config");
   if (!gateDecision.allowed) redirect("/?error=blocked");
   try {
     await sendOutbound(db, sarvam, callback, agent, recipient.data, gateDecision);

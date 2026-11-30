@@ -2,6 +2,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { callbackProposalInput, proposeCallback } from "./callbacks/slots";
+import { disclosureCapability } from "./compliance/audit";
 import type { Capability, FinishedCallHandler, StoredCall, Tool, ToolContext } from "./types";
 
 export const capabilities = new Map<string, Capability>();
@@ -46,6 +47,8 @@ export async function dispatchFinishedCall(call: StoredCall) {
 for (const id of ["documents", "takeover", "keypad"]) {
   capabilities.set(id, { id, settings: z.object({}), sarvam: { tools: [], variables: [], promptSnippet: "" } });
 }
+
+capabilities.set(disclosureCapability.id, disclosureCapability);
 
 capabilities.set("callbacks", {
   id: "callbacks",

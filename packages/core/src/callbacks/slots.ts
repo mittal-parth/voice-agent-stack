@@ -1,7 +1,7 @@
 /** Resolve named callback windows and read confirmed requests from finished calls. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { getCallingWindow } from "../calls";
+import { getCallingWindow } from "../compliance/policy";
 import type { ConfirmedCallback } from "../types";
 
 export const CALLBACK_TIME_ZONE = "Asia/Kolkata";

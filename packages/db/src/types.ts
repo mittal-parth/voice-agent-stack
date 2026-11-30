@@ -41,3 +41,38 @@ export interface QueuedCallback {
     agents: { name: string };
   };
 }
+
+export type DialListStatus = "checking" | "blocked" | "preview" | "submitted" | "needs_review";
+
+export interface DialListResult {
+  phoneNumber: string;
+  allowed: boolean;
+  reason: string;
+}
+
+export interface DialList {
+  id: string;
+  name: string;
+  campaign_id: string;
+  cohort_id: string | null;
+  status: DialListStatus;
+  results: DialListResult[];
+  created_at: string;
+}
+
+export interface AuditedCall {
+  call_id: string;
+  findings: import("@canopy/core").AuditFinding[];
+  opted_out: boolean;
+  calls: ConsoleCall & { agents: { name: string } };
+}
+
+export interface RecordedGateDecision {
+  id: string;
+  phone_number: string;
+  source: import("@canopy/core").GateSource;
+  allowed: boolean;
+  reason: string;
+  evaluated_at: string;
+  agents: { name: string };
+}

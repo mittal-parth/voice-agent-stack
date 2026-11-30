@@ -1,5 +1,6 @@
 /** Server-side access to Canopy tables through Supabase's Data API. */
 import { createClient } from "@supabase/supabase-js";
+import { createComplianceRepository } from "./compliance";
 import type { CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
 import type { AgentOutboundConfig, ConsoleAgent, ConsoleCall, OutboundReservation, QueuedCallback } from "./types";
 
@@ -16,6 +17,8 @@ export function createCanopyRepository(url: string, secretKey: string) {
   });
 
   return {
+    ...createComplianceRepository(db),
+
     /** Read one supervisor's encrypted OAuth connection. */
     async readMcpConnection(supervisorId: string): Promise<string | null> {
       const { data, error } = await db.from("oauth_tokens").select("encrypted_access_token")

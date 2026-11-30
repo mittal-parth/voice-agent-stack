@@ -50,14 +50,15 @@ describe("finished call records", () => {
       .rejects.toMatchObject({ cause: { code: "55000" } });
     await expect(db.delete(calls).where(eq(calls.id, call.id)))
       .rejects.toMatchObject({ cause: { code: "55000" } });
-    await expect(client.exec("TRUNCATE calls, callbacks")).rejects.toMatchObject({ code: "55000" });
+    await expect(client.exec("TRUNCATE calls CASCADE")).rejects.toMatchObject({ code: "55000" });
 
     const [stored] = await db.select().from(calls).where(eq(calls.id, call.id));
     expect(stored).toMatchObject(record);
   });
 
   it("denies direct access to app tables from Supabase client roles", async () => {
-    const tables = ["agents", "contacts", "calls", "call_events", "oauth_tokens", "settings", "callbacks"];
+    const tables = ["agents", "contacts", "calls", "call_events", "oauth_tokens", "settings", "callbacks", "compliance_decisions",
+      "call_audits", "contact_suppressions", "dial_lists"];
     for (const role of ["anon", "authenticated"]) {
       const { rows } = await client.query<{ table_name: string; can_select: boolean }>(
         "SELECT unnest($1::text[]) AS table_name, has_table_privilege($2, unnest($1::text[]), 'SELECT') AS can_select",
@@ -66,4 +67,35 @@ describe("finished call records", () => {
       expect(rows).toEqual(tables.map((table_name) => ({ table_name, can_select: false })));
     }
   });
+});
+
+it("records blocked decisions, enforces the reserved attempt cap, and applies an opt-out once", async () => {
+  const [agent] = await db.insert(agents).values({ name: "Policy agent", sarvamAgentId: "policy-agent" }).returning();
+  const phone = "+12025550187";
+  const now = new Date("2026-07-01T06:30:00Z");
+  const record = (at: Date, reserve = true) => client.query<{ allowed: boolean; reason: string }>(
+    `SELECT allowed, reason FROM record_compliance_decision(
+      $1,$2,'+911601234567','call_now',$3,'Asia/Kolkata','{"maxAttemptsPerDay":1}',
+      'clear',true,'Within calling policy',$4
+    )`, [agent.id, phone, at.toISOString(), reserve],
+  );
+
+  expect((await record(now, false)).rows).toMatchObject([{ allowed: true }]);
+  const parallel = await Promise.all([record(now), record(now)]);
+  expect(parallel.flatMap(({ rows }) => rows).map(({ allowed }) => allowed).sort()).toEqual([false, true]);
+  expect((await record(now)).rows[0].reason).toMatch(/attempt limit/);
+  expect((await record(new Date("2026-07-02T06:30:00Z"))).rows).toMatchObject([{ allowed: true }]);
+
+  const [call] = await db.insert(calls).values({
+    agentId: agent.id, sarvamCallId: "opt-out-attempt", phoneNumber: phone, finishedAt: now, outcome: "connected",
+  }).returning();
+  await client.query("SELECT record_call_audit($1,1,true,'[]')", [call.id]);
+  await client.query("SELECT record_call_audit($1,1,false,'[]')", [call.id]);
+  expect((await record(new Date("2026-07-03T06:30:00Z"))).rows).toEqual([
+    { allowed: false, reason: "Caller opted out of future calls" },
+  ]);
+  expect((await client.query("SELECT opted_out FROM call_audits WHERE call_id = $1", [call.id])).rows)
+    .toEqual([{ opted_out: true }]);
+  expect((await client.query("SELECT allowed FROM compliance_decisions WHERE phone_number = $1", [phone])).rows)
+    .toHaveLength(6);
 });

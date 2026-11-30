@@ -1,5 +1,8 @@
 /** Contracts shared by capability tracks and Canopy's HTTP entry points. */
 import type { z } from "zod";
+import type { GateDecision } from "./compliance";
+
+export type * from "./compliance";
 
 export interface Capability {
   id: string;
@@ -44,21 +47,6 @@ export interface OutboundAttempt {
   sarvamAgentId: string;
   phoneNumber: string;
   gateDecision: GateDecision;
-}
-
-export interface PreDialContact {
-  phoneNumber: string;
-  agentId: string;
-}
-
-export interface GateDecision {
-  allowed: boolean;
-  reason: string;
-}
-
-export interface CallingWindow {
-  start: string;
-  end: string;
 }
 
 /** Handlers may run again if Sarvam retries a delivery. Use the stored call ID for idempotency. */

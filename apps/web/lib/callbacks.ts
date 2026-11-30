@@ -1,5 +1,5 @@
 /** Dispatch due callbacks through the same outbound path as Call now. */
-import { checkContact } from "@canopy/core";
+import { gateOutboundContact } from "./compliance";
 import { repository, voiceAgents } from "./canopy";
 import { outboundWebhook, sendOutbound } from "./outbound";
 
@@ -31,14 +31,13 @@ export async function dispatchDueCallbacks() {
       return "needs_review";
     }
 
-    const gate = checkContact({ agentId: agent_id, phoneNumber: phone_number });
-    if (!gate.allowed) {
-      await db.finishCallbackDispatch(callback.id, "blocked", gate.reason);
-      return "blocked";
-    }
-
     let attemptId: string;
     try {
+      const gate = await gateOutboundContact(db, agent, phone_number, "callback");
+      if (!gate.allowed) {
+        await db.finishCallbackDispatch(callback.id, "blocked", gate.reason);
+        return "blocked";
+      }
       attemptId = await sendOutbound(db, sarvam, webhook, agent, phone_number, gate, {
         agent_variables: {
           callback_phrase: callback.phrase,
