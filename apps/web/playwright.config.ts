@@ -15,6 +15,7 @@ export default defineConfig({
     reuseExistingServer: false,
     env: local ? {
       CANOPY_TOOL_SECRET: "local-tool-fixture-secret",
+      CANOPY_CALLBACK_CRON_SECRET: "local-cron-fixture-secret",
       CANOPY_PUBLIC_URL: "http://127.0.0.1:3100",
       CANOPY_TEST_SARVAM_ORIGIN: "http://127.0.0.1:3103",
     } : undefined,

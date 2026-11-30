@@ -24,3 +24,11 @@ For Sarvam MCP, set `CANOPY_MCP_TOKEN_KEY` to a 32-byte random hex key. From Age
 Run `pnpm lint`, `pnpm typecheck`, and `pnpm test`. For `pnpm test:e2e`, install Chromium with `pnpm --filter @canopy/web exec playwright install chromium` and export the two browser settings plus `BINDU_DEV_EMAIL` and `BINDU_DEV_PASS`. Against loopback Supabase, supplying `SUPABASE_SERVICE_ROLE_KEY` instead of the dev account lets the test create and clean up its own user.
 
 The eval runner uses the Sarvam judge when `SARVAM_MODEL_API_KEY` is available. Otherwise CI checks the golden files and threshold offline.
+
+## Callback milestone
+
+Apply [the callbacks migration](packages/db/drizzle/0003_callbacks.sql) after the base migrations. For an agent draft, configure a `propose_callback` HTTP tool that POSTs to `/api/tools/propose_callback` with the `CANOPY_TOOL_SECRET` bearer token. The request has two fields, `phrase` and `language` (`en`, `hi`, or `hinglish`). The milestone supports today, tomorrow and the day after tomorrow paired with morning, afternoon or evening in English, Hindi and Hinglish. Times use IST.
+
+Ask the returned `line` and wait for the caller's approval. When the tool returns `proposed` and the caller agrees, set `callback_requested` to true. Return the original `callback_phrase`, the exact `callback_slot` from `slot`, `callback_proposal` from `proposal`, the `callback_reason`, and `language` as final agent variables. A `needs_clarification` response asks the caller to specify a day and day part. The follow-up request supplies the original phrase, reason and language as agent variables. Configure the agent prompt to resume from that reason.
+
+Use an authenticated `POST /api/cron/callbacks` with `Authorization: Bearer <CANOPY_CALLBACK_CRON_SECRET>` to dispatch due rows. Automated scheduling is configured separately. This milestone submits each claimed row once, with uncertain submissions marked **Needs review**. The local browser check uses the loopback Sarvam mock and advances the queued test slot after verifying the displayed promise.

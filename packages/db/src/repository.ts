@@ -1,11 +1,12 @@
 /** Server-side access to Canopy tables through Supabase's Data API. */
 import { createClient } from "@supabase/supabase-js";
-import type { FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
-import type { AgentOutboundConfig, ConsoleAgent, ConsoleCall, OutboundReservation } from "./types";
+import type { CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
+import type { AgentOutboundConfig, ConsoleAgent, ConsoleCall, OutboundReservation, QueuedCallback } from "./types";
 
 export type * from "./types";
 
 const agentIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const callbackColumns = "id,phrase,scheduled_at,reason,language,status,status_detail,calls!inner(agent_id,phone_number,agents!inner(name))";
 const agentColumns = "id,sarvam_agent_id,name,capabilities,outbound_config";
 
 /** Build a stateless client for operations already authorized by Canopy. */
@@ -83,6 +84,63 @@ export function createCanopyRepository(url: string, secretKey: string) {
         .limit(30);
       if (error) throw new Error("Could not list finished calls");
       return data as ConsoleCall[];
+    },
+
+    /** Preserve the caller's approved slot once, even if Sarvam redelivers the finished call. */
+    async enqueueCallback(sourceCallId: string, callback: ConfirmedCallback) {
+      const { error } = await db.from("callbacks").upsert({
+        source_call_id: sourceCallId,
+        phrase: callback.phrase,
+        scheduled_at: callback.scheduledAt,
+        reason: callback.reason,
+        language: callback.language,
+      }, { onConflict: "source_call_id", ignoreDuplicates: true });
+      if (error) throw new Error("Could not save the confirmed callback");
+    },
+
+    /** List the callback queue with the original contact and agent. */
+    async listCallbacks(): Promise<QueuedCallback[]> {
+      const { data, error } = await db.from("callbacks").select(callbackColumns)
+        .order("scheduled_at", { ascending: false }).limit(100);
+      if (error) throw new Error("Could not list callbacks");
+      return data as unknown as QueuedCallback[];
+    },
+
+    /** Surface interrupted submissions for review without risking a duplicate dial. */
+    async expireCallbackClaims(cutoff: string) {
+      const { error } = await db.from("callbacks").update({
+        status: "needs_review", status_detail: "Dispatch was interrupted",
+      }).eq("status", "dispatching").lt("claimed_at", cutoff);
+      if (error) throw new Error("Could not recover interrupted callback claims");
+    },
+
+    /** Read due work in slot order, with a bounded batch per scheduler run. */
+    async listDueCallbacks(now: string): Promise<QueuedCallback[]> {
+      const { data, error } = await db.from("callbacks").select(callbackColumns)
+        .eq("status", "queued").lte("scheduled_at", now).order("scheduled_at").order("id").limit(10);
+      if (error) throw new Error("Could not list due callbacks");
+      return data as unknown as QueuedCallback[];
+    },
+
+    /** Claim a due callback once across overlapping scheduler runs. */
+    async claimCallback(id: string, now: string) {
+      const { data, error } = await db.from("callbacks").update({ status: "dispatching", claimed_at: now })
+        .eq("id", id).eq("status", "queued").lte("scheduled_at", now).select("id").maybeSingle();
+      if (error) throw new Error("Could not claim the callback");
+      return data !== null;
+    },
+
+    /** Record what happened during dispatch without requeuing an uncertain provider submission. */
+    async finishCallbackDispatch(
+      id: string,
+      status: Exclude<CallbackStatus, "queued" | "dispatching">,
+      detail: string | null,
+      attemptId: string | null = null,
+    ) {
+      const { error } = await db.from("callbacks").update({
+        status, status_detail: detail, attempt_id: attemptId,
+      }).eq("id", id).eq("status", "dispatching");
+      if (error) throw new Error("Could not record the callback dispatch");
     },
 
     /** Reserve a private callback URL before submitting an outbound attempt. */

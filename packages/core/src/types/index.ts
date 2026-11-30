@@ -15,6 +15,7 @@ export interface Capability {
 
 export interface ToolContext {
   attemptId?: string;
+  authorizationSecret?: string;
 }
 
 export interface Tool<Input> {
@@ -62,3 +63,12 @@ export interface CallingWindow {
 
 /** Handlers may run again if Sarvam retries a delivery. Use the stored call ID for idempotency. */
 export type FinishedCallHandler = (call: StoredCall) => void | Promise<void>;
+
+export interface ConfirmedCallback {
+  phrase: string;
+  scheduledAt: string;
+  reason: string;
+  language: "en" | "hi" | "hinglish";
+}
+
+export type CallbackStatus = "queued" | "dispatching" | "sent" | "blocked" | "needs_review";

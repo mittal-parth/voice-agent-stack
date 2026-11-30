@@ -2,7 +2,7 @@
 import { EmptyState } from "@canopy/ui";
 import { notFound } from "next/navigation";
 
-const features = { callbacks: "Callbacks", compliance: "Compliance", documents: "Documents" } as const;
+const features = { compliance: "Compliance", documents: "Documents" } as const;
 
 export default async function FeaturePage({ params }: PageProps<"/[feature]">) {
   const { feature } = await params;

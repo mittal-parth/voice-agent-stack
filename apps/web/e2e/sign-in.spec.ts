@@ -1,6 +1,7 @@
 /** Exercise the console gate and the development password session in a browser. */
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import type { OutboundCall } from "@canopy/sarvam";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createClient } from "@supabase/supabase-js";
@@ -58,7 +59,7 @@ test("signs in with a development account and closes the console on sign-out", a
   }
 });
 
-test("links an agent, places one mocked call, and displays its verified callback", async ({ page, request }, testInfo) => {
+test("links an agent, records a verified call, and dispatches its confirmed callback", async ({ page, request }, testInfo) => {
   const authUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const local = authUrl?.startsWith("http://127.0.0.1:") === true;
@@ -75,11 +76,15 @@ test("links an agent, places one mocked call, and displays its verified callback
   const agentId = `test-${randomUUID()}`;
   const agentName = `Canopy fixture agent ${agentId.slice(-8)}`;
   const attemptId = randomUUID();
+  const followUpAttemptId = randomUUID();
+  const originalPhrase = "parso shaam";
+  const originalReason = "Review the repayment options";
   const caller = "+12025550123";
+  let confirmedVariables: Record<string, unknown> = {};
   const payload = { app_id: agentId, attempt_id: attemptId, status: "connected", duration: 3,
     interaction_transcript: [{ role: "user", en_text: "I can hear you clearly." }] };
   let earlyStatus: number | undefined;
-  let submitted: { webhook_config?: { url?: string }; user_config?: { user_phone_number?: string } } | null = null;
+  const submitted: OutboundCall[] = [];
   const mock = createServer(async (incoming, outgoing) => {
     if (incoming.method !== "POST" || !incoming.url?.endsWith("/outbounds")) {
       outgoing.writeHead(404).end();
@@ -87,10 +92,17 @@ test("links an agent, places one mocked call, and displays its verified callback
     }
     const chunks = [];
     for await (const chunk of incoming) chunks.push(chunk);
-    submitted = JSON.parse(Buffer.concat(chunks).toString());
-    const earlyUrl = submitted?.webhook_config?.url;
-    if (earlyUrl) earlyStatus = (await request.post(earlyUrl, { data: payload })).status();
-    outgoing.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ attempt_id: attemptId }));
+    const outbound: OutboundCall = JSON.parse(Buffer.concat(chunks).toString());
+    submitted.push(outbound);
+    const earlyUrl = outbound.webhook_config?.url;
+    const isFollowUp = !!outbound.app_config.agent_variables;
+    if (!isFollowUp && earlyUrl) {
+      earlyStatus = (await request.post(earlyUrl, {
+        data: { ...payload, final_agent_variables: confirmedVariables },
+      })).status();
+    }
+    outgoing.writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify({ attempt_id: isFollowUp ? followUpAttemptId : attemptId }));
   });
   await new Promise<void>((resolve, reject) => {
     mock.once("error", reject);
@@ -116,13 +128,34 @@ test("links an agent, places one mocked call, and displays its verified callback
     await page.screenshot({ path: testInfo.outputPath("agents.png"), mask: [page.locator(".account span")], maskColor: "#fff" });
     if (viewport) await page.setViewportSize(viewport);
 
+    const tool = await request.post("/api/tools/propose_callback", {
+      data: { phrase: originalPhrase, language: "hinglish" },
+      headers: { Authorization: "Bearer local-tool-fixture-secret" },
+    });
+    expect(tool.ok()).toBe(true);
+    const proposal = await tool.json();
+    expect(proposal).toMatchObject({
+      status: "proposed",
+      slot: expect.stringMatching(/T12:30:00\.000Z$/),
+      line: expect.stringContaining("6:00"),
+    });
+    confirmedVariables = {
+      callback_requested: true,
+      callback_phrase: originalPhrase,
+      callback_reason: originalReason,
+      callback_slot: proposal.slot,
+      callback_proposal: proposal.proposal,
+      language: "hinglish",
+    };
+
     await page.getByRole("link", { name: "Overview" }).click();
     await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
     await page.getByLabel("Phone number").fill(caller);
     await page.getByRole("button", { name: "Call now" }).click();
     await expect(page.getByText(/Call queued/)).toBeVisible();
-    expect(submitted).toMatchObject({ user_config: { user_phone_number: caller } });
-    const callback = (submitted as { webhook_config?: { url?: string } } | null)?.webhook_config?.url;
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0]).toMatchObject({ user_config: { user_phone_number: caller } });
+    const callback = submitted[0]?.webhook_config?.url;
     if (!callback) throw new Error("Sarvam did not receive a callback URL");
 
     expect(earlyStatus).toBe(202);
@@ -145,6 +178,54 @@ test("links an agent, places one mocked call, and displays its verified callback
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     await page.screenshot({ path: testInfo.outputPath("call-overview.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
+
+    await page.getByRole("link", { name: "Callbacks", exact: true }).click();
+    const queueRow = page.getByRole("row").filter({ hasText: agentName }).filter({ hasText: originalPhrase });
+    await expect(queueRow).toHaveCount(1);
+    await expect(queueRow.getByText(originalReason, { exact: true })).toBeVisible();
+    await expect(queueRow.getByText("Queued", { exact: true })).toBeVisible();
+    const scheduledAt = await queueRow.locator("time").getAttribute("datetime");
+    expect(Date.parse(scheduledAt ?? "")).toBe(Date.parse(proposal.slot));
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("callback-queue.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
+    const cronAuth = { headers: { Authorization: "Bearer local-cron-fixture-secret" } };
+    expect((await request.post("/api/cron/callbacks")).status()).toBe(401);
+    const beforeDue = await request.post("/api/cron/callbacks", cronAuth);
+    expect(beforeDue.ok()).toBe(true);
+    expect(await beforeDue.json()).toEqual({ due: 0, sent: 0 });
+    expect(submitted).toHaveLength(1);
+
+    // Bring this fixture's scheduled time forward after asserting the exact proposed slot.
+    const source = await db.from("calls").select("id").eq("sarvam_call_id", attemptId).single();
+    expect(source.error).toBeNull();
+    if (!source.data) throw new Error("The source call was not saved");
+    const makeDue = await db.from("callbacks").update({ scheduled_at: new Date(Date.now() - 1_000).toISOString() })
+      .eq("source_call_id", source.data.id).select("id").single();
+    expect(makeDue.error).toBeNull();
+
+    const ticks = await Promise.all([
+      request.post("/api/cron/callbacks", cronAuth),
+      request.post("/api/cron/callbacks", cronAuth),
+    ]);
+    expect(ticks.every((tick) => tick.ok())).toBe(true);
+    const sent = await Promise.all(ticks.map((tick) => tick.json()));
+    expect(sent.reduce((total, result) => total + result.sent, 0)).toBe(1);
+    expect(submitted).toHaveLength(2);
+    expect(submitted[1]).toMatchObject({
+      app_config: {
+        app_id: agentId,
+        agent_variables: { callback_phrase: originalPhrase, callback_reason: originalReason, language: "hinglish" },
+        app_overrides: { initial_language_name: "Hindi", initial_bot_message: expect.stringContaining("callback") },
+      },
+      user_config: { user_phone_number: caller },
+    });
+    const followUp = submitted[1]?.webhook_config?.url;
+    if (!followUp) throw new Error("Sarvam did not receive a follow-up webhook URL");
+    expect((await request.post(followUp, {
+      data: { ...payload, attempt_id: followUpAttemptId },
+    })).status()).toBe(204);
+    await page.reload();
+    await expect(queueRow.getByText("Sent to Sarvam", { exact: true })).toBeVisible();
 
     await page.getByRole("link", { name: "Component gallery" }).click();
     await expect(page.getByRole("heading", { name: "Component gallery" })).toBeVisible();

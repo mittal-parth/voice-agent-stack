@@ -60,3 +60,5 @@ export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
 }).enableRLS();
+
+export { callbacks } from "./callbacks";

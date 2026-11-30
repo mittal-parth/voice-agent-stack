@@ -1,7 +1,8 @@
 /** Verify Sarvam deliveries and dispatch handlers for the stored call. */
-import { dispatchFinishedCall, normalizeFinishedCall } from "@canopy/core";
+import { normalizeFinishedCall } from "@canopy/core";
 import { verifySarvamSignature } from "@canopy/sarvam";
 import { repository } from "../../../../lib/canopy";
+import { recordFinishedCall } from "../../../../lib/outbound";
 
 const callbackToken = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const maxBytes = 1_000_000;
@@ -39,8 +40,7 @@ export async function POST(request: Request) {
   }
   if (pending && pending.attemptId !== call.sarvamCallId) return new Response(null, { status: 401 });
 
-  const stored = await db.saveFinishedCall(call, pending?.attempt.gateDecision ?? null);
-  if (stored) await dispatchFinishedCall(stored);
+  await recordFinishedCall(db, call, pending?.attempt.gateDecision ?? null);
   if (token && pending?.attempt.earlyCallback) await db.clearOutboundCallback(token, pending.attempt);
   return new Response(null, { status: 204 });
 }
