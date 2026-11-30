@@ -23,7 +23,7 @@ export default async function CallbacksPage() {
     <header className="page-header"><h1>Callbacks</h1></header>
     <Panel title="Callback queue">
       {!db ? <EmptyState title="Callback storage is unavailable" /> :
-        callbacks.length === 0 ? <EmptyState title="No confirmed callbacks yet" /> :
+        callbacks.length === 0 ? <EmptyState icon="calendar" title="No confirmed callbacks yet" /> :
           <DataTable scrollLabel="Callback queue" headers={["Caller", "Agent", "Requested time", "Confirmed slot (IST)", "Reason", "Status"]}
             rows={callbacks.map((callback) => [
               <span className="mono" key="caller">{callback.calls.phone_number}</span>,

@@ -6,8 +6,6 @@ import { Button, EmptyState, Panel } from "@canopy/ui";
 import { Headphones, Mic, MicOff, Phone } from "lucide-react";
 import { createLocalAudioTrack, Room, RoomEvent, Track, type LocalAudioTrack } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
-import takeoverMock from "../../../../../docs/plan/ui-mocks/takeover.png";
-import followUpMock from "../../../../../docs/plan/ui-mocks/overview.png";
 import styles from "./live.module.css";
 
 const endpoint = "/api/bridge/live";
@@ -61,13 +59,14 @@ export function LiveCalls() {
               {calls.map((call) => (
                 <li key={call.id}>
                   <button type="button" aria-pressed={selected?.id === call.id} onClick={() => setSelected(call)}>
+                    {selected?.id === call.id && <span className="metric-tide" aria-hidden="true" />}
                     <Phone size={17} aria-hidden="true" />
                     <span><strong>{call.agent}</strong><small>Caller ending in {call.caller}</small></span>
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <EmptyState title="No active calls" />}
+          ) : <EmptyState icon="landline" title="No active calls" />}
         </Panel>
         {selected && <SupervisorCall key={selected.id} call={selected} active={Boolean(calls?.some(({ id }) => id === selected.id))} />}
       </div>
@@ -296,12 +295,11 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
       <header className={styles.callHeader}>
         <div><h2>{call.agent}</h2><p>Caller ending in <span className="mono">{call.caller}</span></p></div>
         <time dateTime={call.startedAt}>{time.format(new Date(call.startedAt))}</time>
-        <AgentStamp agent={call.agent} />
       </header>
       <div className={styles.detailColumns}>
         <Panel title="Live transcript">
           <div className={styles.transcript} role="region" aria-label="Live transcript" tabIndex={0}>
-            {snapshot.turns.length === 0 ? <EmptyState title={connected ? "Waiting for the first turn" : "Join the call to see its transcript"} /> : (
+            {snapshot.turns.length === 0 ? <EmptyState icon="speech-bubble" title={connected ? "Waiting for the first turn" : "Join the call to see its transcript"} /> : (
               <ol className="transcript">{snapshot.turns.map((turn, index) => (
                 <li key={index} className={turn.role === "handoff" ? styles.transition : undefined}>
                   <strong>{turn.role === "agent" ? call.agent : turn.role === "user" ? "Caller" :
@@ -337,12 +335,4 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
       </div>
     </div>
   );
-}
-
-/** Reuse the approved postage art from the design handoff. */
-function AgentStamp({ agent }: { agent: string }) {
-  const alternate = /follow|support/i.test(agent);
-  const background = alternate ? followUpMock.src : takeoverMock.src;
-  const crop = /support/i.test(agent) ? styles.support : alternate ? styles.followUp : styles.reminders;
-  return <span aria-hidden="true" className={`${styles.stamp} ${crop}`} style={{ backgroundImage: `url(${background})` }} />;
 }

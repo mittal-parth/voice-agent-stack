@@ -1,6 +1,6 @@
 /** Upload contact lists and show the individual pre-dial results. */
 import { randomUUID } from "node:crypto";
-import { Button, DataTable, EmptyState, Panel, StatusPill } from "@canopy/ui";
+import { Input, Button, DataTable, EmptyState, Panel, StatusPill } from "@canopy/ui";
 import Link from "next/link";
 import { repository } from "../../../lib/canopy";
 import { isComplianceFixture } from "../../../lib/compliance";
@@ -31,14 +31,14 @@ export default async function DialListsPage({ searchParams }: PageProps<"/dial-l
         <form action={uploadDialList} className="form-stack">
           <input name="id" type="hidden" value={randomUUID()} />
           {!fixture && <input name="campaignId" type="hidden" value="" />}
-          <label>List name<input name="name" maxLength={120} required /></label>
+          <label>List name<Input name="name" maxLength={120} required /></label>
           <label>Agent<select name="agentId" required>
             <option value="">Select an agent</option>
             {agents.filter(({ outbound_config }) => outbound_config).map(({ id, name }) =>
               <option key={id} value={id}>{name}</option>)}
           </select></label>
-          {fixture && <label>Campaign ID<input name="campaignId" maxLength={160} required /></label>}
-          <label>Contact CSV<input type="file" name="contacts" accept=".csv,text/csv" required
+          {fixture && <label>Campaign ID<Input name="campaignId" maxLength={160} required /></label>}
+          <label>Contact CSV<Input type="file" name="contacts" accept=".csv,text/csv" required
             aria-describedby="csv-layout" /></label>
           <p id="csv-layout">Use a <code>phone_number</code> column and an optional <code>time_zone</code> column. Up to 50 contacts.</p>
           <Button disabled={!db || !agents.some(({ outbound_config }) => outbound_config)}>
@@ -47,7 +47,7 @@ export default async function DialListsPage({ searchParams }: PageProps<"/dial-l
         </form>
       </Panel>
       <Panel title="Recent dial lists">
-        {lists.length === 0 ? <EmptyState title="No dial lists yet" /> :
+        {lists.length === 0 ? <EmptyState icon="book" title="No dial lists yet" /> :
           <DataTable scrollLabel="Recent dial lists" headers={["List", "Status"]} rows={lists.map((list) => [
             <Link key={list.id} href={`/dial-lists?list=${list.id}`}
               aria-current={selected?.id === list.id ? "true" : undefined}>{list.name}</Link>,

@@ -13,7 +13,7 @@ function oauthProvider(connection: SarvamOAuthState) {
   const provider: OAuthClientProvider = {
     redirectUrl: connection.redirectUrl,
     clientMetadata: {
-      client_name: "Canopy",
+      client_name: "Harbor",
       redirect_uris: [connection.redirectUrl],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
@@ -47,7 +47,7 @@ export async function authorizeSarvam(connection: SarvamOAuthState, authorizatio
 
 /** Run one or more approved MCP operations against a supervisor's connection. */
 async function withMcpClient<Result>(connection: SarvamOAuthState, run: (client: Client) => Promise<Result>) {
-  const client = new Client({ name: "Canopy", version: "0.1.0" });
+  const client = new Client({ name: "Harbor", version: "0.1.0" });
   const transport = new StreamableHTTPClientTransport(endpoint, { authProvider: oauthProvider(connection).provider });
   try {
     await client.connect(transport);

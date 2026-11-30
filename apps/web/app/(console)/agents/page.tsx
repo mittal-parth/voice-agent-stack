@@ -1,7 +1,7 @@
 /** Link agents in Canopy and track their Sarvam setup. */
 import { listMcpAgents, type SarvamMcpAgent, type SarvamOAuthState } from "@canopy/sarvam";
 import { capabilities } from "@canopy/core";
-import { Button, Panel, StatusPill } from "@canopy/ui";
+import { Input, Button, Panel, StatusPill } from "@canopy/ui";
 import { repository } from "../../../lib/canopy";
 import { createAgentDraft, installCapability, linkAgent, saveCapabilities } from "../actions";
 import { requireSupervisor } from "../../../lib/auth";
@@ -53,11 +53,11 @@ export default async function AgentsPage({ searchParams }: PageProps<"/agents">)
       <div className="columns">
         <Panel title="Link an agent">
           <form action={linkAgent} className="form-stack">
-            <label>Agent name<input name="name" defaultValue={selected?.app_name} required maxLength={120} /></label>
-            <label>Sarvam agent ID<input name="agentId" defaultValue={selected?.app_id ?? (typeof query.draft === "string" ? query.draft : undefined)} required maxLength={160} /></label>
-            <label>Committed version<input name="version" type="number" min="1" step="1" defaultValue={selected?.app_version} required /></label>
-            <label>Outbound connection ID<input name="connectionId" required maxLength={160} /></label>
-            <label>Caller ID<input name="callerId" type="tel" placeholder="+91…" required /></label>
+            <label>Agent name<Input name="name" defaultValue={selected?.app_name} required maxLength={120} /></label>
+            <label>Sarvam agent ID<Input name="agentId" defaultValue={selected?.app_id ?? (typeof query.draft === "string" ? query.draft : undefined)} required maxLength={160} /></label>
+            <label>Committed version<Input name="version" type="number" min="1" step="1" defaultValue={selected?.app_version} required /></label>
+            <label>Outbound connection ID<Input name="connectionId" required maxLength={160} /></label>
+            <label>Caller ID<Input name="callerId" type="tel" placeholder="+91…" required /></label>
             <Button disabled={!db}>Link agent</Button>
           </form>
         </Panel>
@@ -69,7 +69,7 @@ export default async function AgentsPage({ searchParams }: PageProps<"/agents">)
                 <li key={agent.app_id}><a href={`/agents?remote=${encodeURIComponent(agent.app_id)}`}>{agent.app_name}</a></li>
               ))}</ul>}
               <form action={createAgentDraft} className="form-stack">
-                <label>New draft name<input name="name" maxLength={120} required /></label>
+                <label>New draft name<Input name="name" maxLength={120} required /></label>
                 <Button variant="outline">Create a Sarvam draft</Button>
               </form>
             </>
@@ -78,11 +78,10 @@ export default async function AgentsPage({ searchParams }: PageProps<"/agents">)
               <Button variant="outline" disabled={!db || !key}>Connect Sarvam</Button>
             </form>
           )}
-          <ol className="checklist">
-            <li><a href="https://indus.sarvam.ai/samvaad" target="_blank" rel="noreferrer">Open Sarvam Voice Agents</a> and create an agent from a voice template or open an existing agent.</li>
-            <li>Commit a version and copy the agent ID from the agent menu.</li>
-            <li>Copy the outbound connection ID and caller ID, then link the agent here.</li>
-            <li>Add each selected capability in Sarvam as its track becomes available.</li>
+          <ol className="setup-steps">
+            <li><strong>Choose an agent</strong><p>Open a template or existing agent in <a href="https://indus.sarvam.ai/samvaad" target="_blank" rel="noreferrer">Sarvam Voice Agents ↗</a>.</p></li>
+            <li><strong>Commit a version</strong><p>Copy the agent ID from its menu.</p></li>
+            <li><strong>Link to Harbor</strong><p>Enter the connection ID and caller ID, then configure capabilities in Sarvam.</p></li>
           </ol>
         </Panel>
       </div>

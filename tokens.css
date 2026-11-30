@@ -1,0 +1,18 @@
+/* Canopy's coastal palette, shared by the console and its public entry points. */
+:root {
+  --paper: oklch(99% .003 260);
+  --panel: white;
+  --text: oklch(23% .033 263);
+  --muted: oklch(46% .029 261);
+  --line: oklch(89% .014 261);
+  --accent: oklch(44% .175 266);
+  --tint: oklch(95% .026 265);
+  --rail: oklch(97.8% .009 262);
+  --amber: oklch(94% .065 82);
+  --amber-ink: oklch(37% .07 60);
+  --danger: oklch(47% .15 26);
+  --radius: .65rem;
+  --pine: var(--text);
+  --sage: var(--tint);
+  --mono: var(--font-geist-mono), monospace;
+}

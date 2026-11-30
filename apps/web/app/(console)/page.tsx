@@ -1,5 +1,5 @@
 /** Show finished calls and let supervisors start an outbound attempt. */
-import { Button, DataTable, EmptyState, Panel, StatusPill, Transcript } from "@canopy/ui";
+import { Card, CardContent, CardHeader, CardTitle, Input, Button, DataTable, EmptyState, Panel, StatusPill, Transcript } from "@canopy/ui";
 import Link from "next/link";
 import { requireSupervisor } from "../../lib/auth";
 import { repository } from "../../lib/canopy";
@@ -21,28 +21,44 @@ export default async function ConsolePage({ searchParams }: PageProps<"/">) {
   const callableAgents = agents.filter((agent) => agent.outbound_config);
   const selected = calls.find((record) => record.id === call) ?? calls[0];
 
+  // Efferd dashboard 3's four-card summary uses the same records as the console below.
+  const metrics = [
+    ["Linked agents", agents.length, null],
+    ["Outbound ready", callableAgents.length, agents.length],
+    ["Recent finished calls", calls.length, null],
+    ["Connected in recent calls", calls.filter((entry) => entry.outcome === "connected").length, calls.length],
+  ] as const;
+
   return (
     <>
       <header className="page-header"><h1>Overview</h1></header>
       {typeof error === "string" && messages[error] && <p role="alert">{messages[error]}</p>}
       {queued && <p role="status">Call queued. <Link href="/live">Open live calls</Link> to listen after the caller answers.</p>}
       {!db && <p role="status">Connect the server to Supabase to load agents and calls.</p>}
+      <div className="metrics">{metrics.map(([label, value, total]) => (
+        <Card key={label} className="metric-tile"><CardHeader><CardTitle>{label}</CardTitle></CardHeader>
+          <CardContent>{db ? value : "—"}
+            {db && total !== null && <small> of {total}</small>}
+          </CardContent>
+          {db && value > 0 && <div className="metric-tide" aria-hidden="true"
+            style={{ height: total ? `${10 + 50 * value / total}%` : "16%" }} />}</Card>
+      ))}</div>
       <Panel title="Call now">
         {callableAgents.length === 0 ? (
-          <EmptyState title="No outbound agents" action={<Link href="/agents">Link an agent</Link>} />
+          <EmptyState icon="headphones" title="No outbound agents" action={<Link href="/agents">Link an agent</Link>} />
         ) : (
           <form action={callNow} className="inline-form">
             <label>Agent<select name="agentId" required>
               {callableAgents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
             </select></label>
-            <label>Phone number<input name="phoneNumber" type="tel" placeholder="+91…" required /></label>
+            <label>Phone number<Input name="phoneNumber" type="tel" placeholder="+91…" required /></label>
             <Button>Call now</Button>
           </form>
         )}
       </Panel>
       <div className="columns calls">
         <Panel title="Finished calls">
-          {calls.length === 0 ? <EmptyState title="No finished calls yet" /> : (
+          {calls.length === 0 ? <EmptyState icon="landline" title="No finished calls yet" /> : (
             <DataTable headers={["Caller", "Outcome", "Finished"]} rows={calls.map((record) => [
               <Link key="number" href={`/?call=${record.id}`} aria-current={selected?.id === record.id ? "true" : undefined}>{record.phone_number}</Link>,
               <StatusPill key="outcome" tone={record.outcome === "connected" ? "good" : "neutral"}>{record.outcome.replaceAll("_", " ")}</StatusPill>,
