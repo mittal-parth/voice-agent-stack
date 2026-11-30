@@ -299,7 +299,7 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     await page.screenshot({ path: testInfo.outputPath("compliance-inbox.png"), fullPage: true,
       mask: [page.locator(".account span")], maskColor: "#fff" });
 
-    await page.getByRole("link", { name: "Dial lists", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "Dial lists", exact: true }).click();
     const listName = `Harbor contacts ${fixtureSuffix}`;
     await page.getByLabel("List name").fill(listName);
     await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
