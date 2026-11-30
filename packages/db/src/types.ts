@@ -1,5 +1,5 @@
 /** Data returned to the console and call workflow by the Supabase repository. */
-import type { CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt } from "@canopy/core";
+import type { BillFields, CallbackStatus, ConfirmedCallback, DocumentStatus, FinishedCall, OutboundAttempt } from "@canopy/core";
 
 export type OutboundReservation = OutboundAttempt & { earlyCallback?: FinishedCall };
 export interface AgentOutboundConfig {
@@ -76,3 +76,21 @@ export interface RecordedGateDecision {
   evaluated_at: string;
   agents: { name: string };
 }
+
+export interface DocumentRecord {
+  id: string;
+  interaction_id: string;
+  status: DocumentStatus;
+  expires_at: string;
+  created_at: string;
+  uploaded_at: string | null;
+  finished_at: string | null;
+  provider_job_id: string | null;
+  fields: BillFields | null;
+  claim_id: string | null;
+}
+
+export type DocumentProgress =
+  | { status: "processing"; jobId?: string }
+  | { status: "ready"; fields: BillFields }
+  | { status: "failed" };

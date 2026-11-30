@@ -43,7 +43,7 @@ test("signs in with a development account and closes the console on sign-out", a
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/3100\/$/);
+    await expect(page).toHaveURL("/");
     await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
     await page.reload();

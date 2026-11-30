@@ -1,0 +1,23 @@
+.page {
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  min-height: 100svh;
+  padding: clamp(1rem, 6vw, 5rem) 1rem;
+}
+
+.content {
+  width: min(100%, 30rem);
+}
+
+.content h1 {
+  margin-block: 1.5rem;
+}
+
+.content button {
+  justify-self: start;
+}
+
+.content input[type="file"] {
+  max-width: 100%;
+}

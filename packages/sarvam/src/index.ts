@@ -4,3 +4,5 @@ export { authorizeSarvam, createMcpAgent, installMcpCapability, listMcpAgents } 
 export { createVoiceAgentsClient, SarvamApiError } from "./voice-agents";
 export { verifySarvamSignature } from "./webhooks";
 export type * from "./types";
+
+export { createSarvamDocumentClient } from "./documents";

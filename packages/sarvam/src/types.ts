@@ -102,3 +102,12 @@ export interface SarvamMcpAgent {
   app_name: string;
   app_version: number;
 }
+
+/** Server-only client options for the asynchronous Document AI API. */
+export interface SarvamDocumentConfig {
+  apiKey: string;
+  baseURL?: string;
+}
+
+export type SarvamDocumentJobStatus =
+  | "pending" | "running" | "completed" | "partially_completed" | "failed" | "rejected";
