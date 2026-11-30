@@ -183,11 +183,11 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     expect((await request.post(callback, { data: payload })).status()).toBe(204);
 
     const db = createClient(authUrl, process.env.SUPABASE_SECRET_KEY);
-    const written = await db.from("calls").select("id", { count: "exact", head: true }).eq("sarvam_call_id", attemptId);
+    const written = await db.from("calls").select("id", { count: "exact" }).eq("sarvam_call_id", attemptId);
     expect(written.error).toBeNull();
     expect(written.count).toBe(1);
     await page.reload();
-    await expect(page.getByRole("link", { name: caller, exact: true }).first()).toBeVisible();
+    await page.locator(`a[href="/?call=${written.data?.[0]?.id}"]`).click();
     await expect(page.getByText("I can hear you clearly.")).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 

@@ -2,7 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createComplianceRepository } from "./compliance";
 import type { CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
-import type { AgentOutboundConfig, ConsoleAgent, ConsoleCall, OutboundReservation, QueuedCallback } from "./types";
+import type { AgentOutboundConfig, BridgeCallCompletion, BridgeCallJob, BridgeCallRequest, ConsoleAgent, ConsoleCall, OutboundReservation, QueuedCallback } from "./types";
 
 import { createDocumentRepository } from "./documents";
 
@@ -191,6 +191,46 @@ export function createCanopyRepository(url: string, secretKey: string) {
         attempt: data.data as OutboundReservation,
         attemptId: data.sarvam_call_id === token ? null : data.sarvam_call_id as string,
       } : null;
+    },
+
+    /** Persist an allowed Call now before handing it off to the bridge worker. */
+    async queueBridgeCall(id: string, request: BridgeCallRequest) {
+      const { error } = await db.from("call_events").insert({
+        id, kind: "bridge_requested", sarvam_call_id: `bridge:${id}`, data: request,
+      });
+      if (error) throw new Error("Could not queue the bridge call");
+    },
+
+    /** Give an eligible call to one worker even when multiple workers poll at once. */
+    async claimBridgeCall(): Promise<BridgeCallJob | null> {
+      const { data: next, error } = await db.from("call_events").select("id")
+        .eq("kind", "bridge_requested")
+        .order("occurred_at").order("id").limit(1).maybeSingle();
+      if (error) throw new Error("Could not find a queued bridge call");
+      if (!next) return null;
+      const claim = await db.from("call_events").update({ kind: "bridge_claimed" })
+        .eq("id", next.id).eq("kind", "bridge_requested").select("data").maybeSingle();
+      if (claim.error) throw new Error("Could not claim the bridge call");
+      return claim.data ? { id: next.id, request: claim.data.data as BridgeCallRequest } : null;
+    },
+
+    /** Return only jobs already assigned to the bridge and their first accepted result. */
+    async findBridgeCall(id: string) {
+      const { data, error } = await db.from("call_events").select("kind,data")
+        .eq("id", id).in("kind", ["bridge_claimed", "bridge_finished"]).maybeSingle();
+      if (error) throw new Error("Could not find the bridge call");
+      if (!data) return null;
+      return data.kind === "bridge_finished"
+        ? { completion: data.data as BridgeCallCompletion }
+        : { request: data.data as BridgeCallRequest };
+    },
+
+    /** Seal the first completion so retries always use the same immutable data. */
+    async sealBridgeCall(id: string, completion: BridgeCallCompletion) {
+      const { data, error } = await db.from("call_events").update({ kind: "bridge_finished", data: completion })
+        .eq("id", id).eq("kind", "bridge_claimed").select("data").maybeSingle();
+      if (error) throw new Error("Could not seal the bridge result");
+      return data ? data.data as BridgeCallCompletion : null;
     },
 
     /** Insert a completed call once and return the record after a retry as well. */
