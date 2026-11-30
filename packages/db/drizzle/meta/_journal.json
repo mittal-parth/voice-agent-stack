@@ -29,6 +29,13 @@
       "when": 1796016732496,
       "tag": "0003_callbacks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796058614394,
+      "tag": "0004_compliance",
+      "breakpoints": true
     }
   ]
 }

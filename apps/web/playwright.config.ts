@@ -18,6 +18,7 @@ export default defineConfig({
       CANOPY_CALLBACK_CRON_SECRET: "local-cron-fixture-secret",
       CANOPY_PUBLIC_URL: "http://127.0.0.1:3100",
       CANOPY_TEST_SARVAM_ORIGIN: "http://127.0.0.1:3103",
+      CANOPY_TEST_COMPLIANCE_TIME: `${new Date().toISOString().slice(0, 10)}T06:30:00.000Z`,
     } : undefined,
     timeout: 60_000,
   },

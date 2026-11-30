@@ -1,6 +1,6 @@
-/** Normalize provider callbacks and expose the initial pre-dial gate implementation. */
+/** Normalize verified provider callbacks as Canopy call records. */
 import { z } from "zod";
-import type { CallingWindow, FinishedCall, GateDecision, OutboundAttempt, PreDialContact } from "./types";
+import type { FinishedCall, OutboundAttempt } from "./types";
 
 export const phoneNumber = z.string().regex(/^\+[1-9]\d{6,14}$/);
 
@@ -51,14 +51,4 @@ export function normalizeFinishedCall(
     variables: { ...call.final_agent_variables, ...call.output_agent_variables },
     interactionId: call.interaction_id ?? null,
   };
-}
-
-/** Supply the Phase 0 decision until the compliance track installs its gate. */
-export const checkContact: (contact: PreDialContact) => GateDecision = () => ({
-  allowed: true, reason: "Phase 0 gate",
-});
-
-/** Supply the Phase 0 local calling window until sector rules are installed. */
-export function getCallingWindow(): CallingWindow {
-  return { start: "09:00", end: "19:00" };
 }

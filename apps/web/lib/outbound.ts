@@ -1,6 +1,6 @@
 /** Send outbound calls and retain the verified result and its follow-up work. */
 import { randomUUID } from "node:crypto";
-import { confirmedCallback, dispatchFinishedCall, type FinishedCall, type StoredCall } from "@canopy/core";
+import { auditCall, confirmedCallback, dispatchFinishedCall, type FinishedCall, type StoredCall } from "@canopy/core";
 import type { ConsoleAgent } from "@canopy/db";
 import type { OutboundCall } from "@canopy/sarvam";
 import type { repository, voiceAgents } from "./canopy";
@@ -21,7 +21,9 @@ export async function recordFinishedCall(
 ) {
   const stored = await db.saveFinishedCall(call, decision);
   if (!stored) return;
-  const callback = confirmedCallback(stored.variables, process.env.CANOPY_TOOL_SECRET);
+  const audit = auditCall(stored);
+  await db.recordCallAudit(stored.id, audit);
+  const callback = !audit.optedOut && confirmedCallback(stored.variables, process.env.CANOPY_TOOL_SECRET);
   if (callback) await db.enqueueCallback(stored.id, callback);
   await dispatchFinishedCall(stored);
 }

@@ -62,3 +62,4 @@ export const settings = pgTable("settings", {
 }).enableRLS();
 
 export { callbacks } from "./callbacks";
+export { callAudits, complianceDecisions, contactSuppressions, dialLists } from "./compliance";

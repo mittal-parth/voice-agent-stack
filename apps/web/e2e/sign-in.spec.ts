@@ -1,7 +1,7 @@
 /** Exercise the console gate and the development password session in a browser. */
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import type { OutboundCall } from "@canopy/sarvam";
+import type { CohortBatch, OutboundCall } from "@canopy/sarvam";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createClient } from "@supabase/supabase-js";
@@ -79,30 +79,44 @@ test("links an agent, records a verified call, and dispatches its confirmed call
   const followUpAttemptId = randomUUID();
   const originalPhrase = "parso shaam";
   const originalReason = "Review the repayment options";
-  const caller = "+12025550123";
+  const fixtureSuffix = randomInt(1_000).toString().padStart(3, "0");
+  const caller = `+447700900${fixtureSuffix}`;
+  const optedOutCaller = `+1202555${fixtureSuffix}0`;
+  const allowedCohortCaller = `+1202555${fixtureSuffix}1`;
+  const optOutAttempt = randomUUID();
   let confirmedVariables: Record<string, unknown> = {};
   const payload = { app_id: agentId, attempt_id: attemptId, status: "connected", duration: 3,
     interaction_transcript: [{ role: "user", en_text: "I can hear you clearly." }] };
   let earlyStatus: number | undefined;
   const submitted: OutboundCall[] = [];
+  const cohorts: CohortBatch[] = [];
   const mock = createServer(async (incoming, outgoing) => {
-    if (incoming.method !== "POST" || !incoming.url?.endsWith("/outbounds")) {
+    const cohortPath = incoming.url?.endsWith("/campaigns/fixture-campaign/cohorts/stream");
+    if (incoming.method !== "POST" || (!incoming.url?.endsWith("/outbounds") && !cohortPath)) {
       outgoing.writeHead(404).end();
       return;
     }
     const chunks = [];
     for await (const chunk of incoming) chunks.push(chunk);
-    const outbound: OutboundCall = JSON.parse(Buffer.concat(chunks).toString());
+    const body = JSON.parse(Buffer.concat(chunks).toString());
+    if (cohortPath) {
+      cohorts.push(body);
+      outgoing.writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ cohort_id: "fixture-cohort", status: "processing" }));
+      return;
+    }
+    const outbound: OutboundCall = body;
     submitted.push(outbound);
     const earlyUrl = outbound.webhook_config?.url;
     const isFollowUp = !!outbound.app_config.agent_variables;
-    if (!isFollowUp && earlyUrl) {
+    const optedOutCall = outbound.user_config.user_phone_number === optedOutCaller;
+    if (!isFollowUp && !optedOutCall && earlyUrl) {
       earlyStatus = (await request.post(earlyUrl, {
         data: { ...payload, final_agent_variables: confirmedVariables },
       })).status();
     }
     outgoing.writeHead(200, { "Content-Type": "application/json" })
-      .end(JSON.stringify({ attempt_id: isFollowUp ? followUpAttemptId : attemptId }));
+      .end(JSON.stringify({ attempt_id: optedOutCall ? optOutAttempt : isFollowUp ? followUpAttemptId : attemptId }));
   });
   await new Promise<void>((resolve, reject) => {
     mock.once("error", reject);
@@ -230,6 +244,86 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     })).status()).toBe(204);
     await page.reload();
     await expect(queueRow.getByText("Sent to Sarvam", { exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Overview" }).click();
+    await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
+    await page.getByLabel("Phone number").fill(optedOutCaller);
+    await page.getByRole("button", { name: "Call now" }).click();
+    await expect(page.getByText(/Call queued/)).toBeVisible();
+    const optOutWebhook = submitted[2]?.webhook_config?.url;
+    if (!optOutWebhook) throw new Error("Sarvam did not receive an opt-out test webhook URL");
+    const optOutPayload = {
+      ...payload, attempt_id: optOutAttempt,
+      interaction_transcript: [
+        { role: "agent", en_text: "Hello, what can I help with?" },
+        { role: "user", text: "mujhe call mat karna" },
+      ],
+    };
+    expect((await request.post(optOutWebhook, { data: optOutPayload })).status()).toBe(204);
+    expect((await request.post(optOutWebhook, { data: optOutPayload })).status()).toBe(204);
+
+    await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
+    await page.getByLabel("Phone number").fill(optedOutCaller);
+    await page.getByRole("button", { name: "Call now" }).click();
+    await expect(page.getByText("The contact is blocked by the pre-dial gate.")).toBeVisible();
+    expect(submitted).toHaveLength(3);
+
+    await page.getByRole("link", { name: "Compliance", exact: true }).click();
+    const inbox = page.getByRole("region", { name: "Flagged calls" });
+    await inbox.getByRole("link", { name: optedOutCaller }).click();
+    await expect(page.getByText("Added to the suppression list.")).toBeVisible();
+    await expect(page.getByText("AI disclosure missing")).toBeVisible();
+    const prior = page.getByRole("region", { name: "Pre-dial decisions" });
+    await expect(prior.getByRole("row").filter({ hasText: optedOutCaller })
+      .getByText("Caller opted out of future calls")).toBeVisible();
+
+    const evidenceUrl = await page.getByRole("link", { name: "Export evidence JSON" }).getAttribute("href");
+    if (!evidenceUrl) throw new Error("Call evidence did not have an export URL");
+    const evidence = await page.request.get(evidenceUrl);
+    expect(evidence.ok()).toBe(true);
+    expect(evidence.headers()).toMatchObject({ "cache-control": "private, no-store" });
+    expect(await evidence.json()).toMatchObject({
+      sarvam_call_id: optOutAttempt,
+      call_audits: { opted_out: true },
+      gate_decision: { allowed: true, decisionId: expect.any(String) },
+      pre_dial_evidence: { allowed: true, time_zone: "Asia/Kolkata" },
+      takeover_segments: [],
+    });
+
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("compliance-inbox.png"), fullPage: true,
+      mask: [page.locator(".account span")], maskColor: "#fff" });
+
+    await page.getByRole("link", { name: "Dial lists", exact: true }).click();
+    const listName = `Canopy contacts ${fixtureSuffix}`;
+    await page.getByLabel("List name").fill(listName);
+    await page.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: agentName });
+    await page.getByLabel("Campaign ID").fill("fixture-campaign");
+    await page.getByLabel("Contact CSV").setInputFiles({
+      name: "fixture.csv", mimeType: "text/csv", buffer: Buffer.from(
+        `phone_number,time_zone
++12025550129,Asia/Kolkata
++12025550128,America/Los_Angeles
+${optedOutCaller},
+${allowedCohortCaller},
+`,
+      ),
+    });
+    await page.getByRole("button", { name: "Check and submit contacts" }).click();
+    const checked = page.getByRole("region", { name: "Contact decisions" });
+    await expect(checked.getByText("Blocked by the contact preference registry")).toBeVisible();
+    await expect(checked.getByText(/Outside calling window/)).toBeVisible();
+    await expect(checked.getByText("Caller opted out of future calls")).toBeVisible();
+    await expect(checked.getByRole("row").filter({ hasText: allowedCohortCaller }).getByText("Allowed")).toBeVisible();
+    expect(cohorts).toEqual([{ name: listName, users: [{ user_phone_number: allowedCohortCaller }] }]);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    await page.screenshot({ path: testInfo.outputPath("compliance-dial-list.png"), fullPage: true,
+      mask: [page.locator(".account span")], maskColor: "#fff" });
+
+    await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "Compliance" }).click();
+    await page.getByRole("button", { name: "Save calling policy" }).click();
+    await expect(page.getByText("Calling policy saved.")).toBeVisible();
 
     await page.getByRole("link", { name: "Component gallery" }).click();
     await expect(page.getByRole("heading", { name: "Component gallery" })).toBeVisible();

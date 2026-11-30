@@ -1,0 +1,120 @@
+/** Display call audit findings, pre-dial decisions, and the active calling policy. */
+import { disclosureCapability, getCallingWindow, type AuditFinding } from "@canopy/core";
+import { Button, DataTable, EmptyState, EvidencePanel, Panel, StatusPill, Transcript } from "@canopy/ui";
+import Link from "next/link";
+import { repository } from "../../../lib/canopy";
+import { saveCompliancePolicy } from "./actions";
+
+const findingLabels: Record<AuditFinding["code"], string> = {
+  missing_ai_disclosure: "AI disclosure missing",
+  missing_recording_disclosure: "Recording disclosure missing",
+  missing_opt_out: "Opt-out explanation missing",
+  opt_out_unacknowledged: "Caller’s opt-out went unacknowledged",
+  abusive_language: "Potential abusive language",
+  outcome_mismatch: "Outcome conflicts with transcript",
+  missing_transcript: "Connected call has no agent transcript",
+};
+
+const date = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+});
+
+export default async function CompliancePage({ searchParams }: PageProps<"/compliance">) {
+  const query = await searchParams;
+  const db = repository();
+  const [policy, audited, decisions] = db ? await Promise.all([
+    db.getCompliancePolicy(), db.listFlaggedCalls(), db.listComplianceDecisions(),
+  ]) : [null, [], []] as const;
+  const selected = audited.find(({ call_id }) => call_id === query.call) ?? audited[0];
+  const window = policy && getCallingWindow(policy.purpose);
+
+  return <>
+    <header className="page-header">
+      <h1>Compliance</h1>
+      <Link href="/dial-lists" className="button button-outline">Dial lists</Link>
+    </header>
+    {!db && <EmptyState title="Compliance storage is unavailable" />}
+    {db && <div className="columns">
+      <Panel title="Compliance inbox">
+        {audited.length === 0 ? <EmptyState title="No flagged calls" /> :
+          <DataTable scrollLabel="Flagged calls" headers={["Caller", "Status"]} rows={audited.map((item) => [
+            <div key={item.call_id}>
+              <Link href={`/compliance?call=${item.call_id}`}
+                aria-current={selected?.call_id === item.call_id ? "true" : undefined}>
+                <span className="mono">{item.calls.phone_number}</span>
+              </Link>
+              <div style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}>{item.calls.agents.name}</div>
+            </div>,
+            <StatusPill key="status" tone={item.opted_out ? "neutral" : "attention"}>
+              {item.opted_out ? "Opted out" : "Needs review"}
+            </StatusPill>,
+          ])} />}
+      </Panel>
+      {selected && <EvidencePanel title="Call evidence">
+        <p>{selected.calls.agents.name} · <time dateTime={selected.calls.finished_at}>
+          {date.format(new Date(selected.calls.finished_at))} IST
+        </time></p>
+        <p>Recorded outcome <strong>{selected.calls.outcome.replaceAll("_", " ")}</strong></p>
+        {selected.opted_out && <p>Added to the suppression list.</p>}
+        <ul className="checklist">{selected.findings.map((finding) => <li key={finding.code}>
+          <strong>{findingLabels[finding.code]}</strong>
+          {finding.excerpt && <p>{finding.excerpt}</p>}
+        </li>)}</ul>
+        <Transcript turns={selected.calls.transcript.filter((turn) =>
+          turn && typeof turn === "object" && (typeof turn.text === "string" || typeof turn.en_text === "string")
+        ).map((turn) => ({
+          role: typeof turn.role === "string" ? turn.role : undefined,
+          text: typeof turn.text === "string" ? turn.text : undefined,
+          en_text: typeof turn.en_text === "string" ? turn.en_text : undefined,
+        }))} />
+        <a className="button button-outline" href={`/api/compliance/evidence/${selected.call_id}`}>
+          Export evidence JSON
+        </a>
+      </EvidencePanel>}
+    </div>}
+    {db && <Panel title="Recent pre-dial decisions">
+      {decisions.length === 0 ? <EmptyState title="No contacts checked yet" /> :
+        <DataTable scrollLabel="Pre-dial decisions" headers={["Caller", "Agent", "Source", "Decision", "Checked (IST)"]}
+          rows={decisions.map((item) => [
+            <span className="mono" key="caller">{item.phone_number}</span>,
+            item.agents.name,
+            { call_now: "Call now", callback: "Callback", dial_list: "Dial list" }[item.source],
+            <div key="decision">
+              <StatusPill tone={item.allowed ? "good" : "attention"}>{item.allowed ? "Allowed" : "Blocked"}</StatusPill>
+              <p>{item.reason}</p>
+            </div>,
+            <time key="time" dateTime={item.evaluated_at}>{date.format(new Date(item.evaluated_at))}</time>,
+          ])} />}
+    </Panel>}
+    {policy && window && <Panel title="Calling policy">
+      {query.error && <p role="alert">Check the time zone, caller ID prefix, and attempt limit.</p>}
+      {query.saved && <p role="status">Calling policy saved.</p>}
+      <p>Current calling window {window.start}–{window.end} in the contact’s time zone.</p>
+      <details>
+        <summary>Agent disclosure instructions</summary>
+        <p>In Sarvam, apply these instructions to each agent and commit the version. Put the introduction and applicable recording notice in the greeting.</p>
+        <p>{disclosureCapability.sarvam.promptSnippet}</p>
+      </details>
+      <form action={saveCompliancePolicy} className="form-stack">
+        <label>Call purpose
+          <select name="purpose" defaultValue={policy.purpose}>
+            <option value="service">Service</option>
+            <option value="promotion">Promotional</option>
+            <option value="loan_recovery">Regulated loan recovery</option>
+            <option value="microfinance_recovery">Microfinance loan recovery</option>
+          </select>
+        </label>
+        <label>Default contact time zone
+          <input name="timeZone" maxLength={80} defaultValue={policy.defaultTimeZone} required />
+        </label>
+        <label>Maximum attempts in 24 hours
+          <input name="attempts" type="number" min="1" max="10" defaultValue={policy.maxAttemptsPerDay} required />
+        </label>
+        <label>Additional caller ID prefix
+          <input name="callerIdPrefix" defaultValue={policy.callerIdPrefix} placeholder="+911601" maxLength={16} />
+        </label>
+        <Button>Save calling policy</Button>
+      </form>
+    </Panel>}
+  </>;
+}

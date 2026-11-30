@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
-  checkContact, dispatchFinishedCall, dispatchTool, finishedCallHandlers, getCallingWindow,
+  dispatchFinishedCall, dispatchTool, finishedCallHandlers,
   isToolAuthorized, normalizeFinishedCall, registerTool,
 } from "../src";
 
@@ -21,7 +21,7 @@ it("fails closed on invalid tool credentials and dispatches only validated input
 });
 
 it("normalizes an outbound result using the stored contact and dispatches the durable ID", async () => {
-  const gateDecision = checkContact({ agentId: "agent-1", phoneNumber: "+12025550123" });
+  const gateDecision = { allowed: true, reason: "Within calling policy" };
   const result = normalizeFinishedCall({
     attempt_id: "attempt-1", app_id: "agent-1", status: "connected", duration: 12,
     final_agent_variables: { heard: true }, interaction_transcript: [{ role: "user", en_text: "Yes." }],
@@ -31,7 +31,6 @@ it("normalizes an outbound result using the stored contact and dispatches the du
     startedAt: "2026-01-01T00:00:00.000Z", outcome: "connected",
     variables: { heard: true },
   });
-  expect(getCallingWindow()).toEqual({ start: "09:00", end: "19:00" });
 
   if (!result) throw new Error("Expected a call");
   const handler = vi.fn();
