@@ -96,7 +96,7 @@ test("runs agent tools on a bridged call and dispatches one confirmed callback",
     expect((await request.get(bill)).status()).toBe(401);
     await page.goto("/live");
     const joining = page.waitForResponse((response) => response.url().endsWith(live) && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Listen", exact: true }).click();
+    await page.getByRole("button", { name: "View transcript", exact: true }).click();
     const join = await joining;
     expect(join.status()).toBe(200);
     const { token } = await join.json();

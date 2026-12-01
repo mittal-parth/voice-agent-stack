@@ -3,7 +3,7 @@
 /** Join the selected phone call and show the worker-confirmed audio floor. */
 import type { BillFields, BridgeTurn, DocumentStatus, LiveBridgeCall, LiveBridgeCommand, LiveBridgeSnapshot } from "@canopy/core";
 import { Button, StatusPill, Transcript } from "@canopy/ui";
-import { ArrowDown, ArrowLeftRight, CircleAlert, Headphones, HeadphoneOff, Mic, MicOff, Phone, PhoneOff, QrCode } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, CircleAlert, Headphones, LogOut, MessageSquare, Mic, Phone, PhoneOff, QrCode, Volume2, VolumeX } from "lucide-react";
 import { createLocalAudioTrack, Room, RoomEvent, Track, type LocalAudioTrack } from "livekit-client";
 import Image from "next/image";
 import Link from "next/link";
@@ -92,10 +92,13 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [micLive, setMicLive] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(false);
+  const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [error, setError] = useState("");
   const room = useRef<Room | null>(null);
   const mic = useRef<LocalAudioTrack | null>(null);
   const audio = useRef<HTMLDivElement>(null);
+  const speakerEnabled = useRef(false);
   const cursor = useRef(0);
   const mounted = useRef(true);
 
@@ -139,7 +142,7 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
         await command(connection, "status");
       } catch {
         if (!stopped && room.current === connection && connection.state === "connected") {
-          setError("The bridge lost contact. Rejoining will restore your audio controls.");
+          setError("The bridge lost contact. Rejoin to follow the transcript.");
           await connection.disconnect();
         }
       } finally {
@@ -153,8 +156,15 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
     };
   }, [connected]);
 
-  /** Obtain a listen-only token and wire the room's remote audio to the browser. */
-  async function listen() {
+  /** Attach playback only while the dashboard speaker is on. */
+  function playIncoming(track: Track) {
+    const element = track.attach();
+    audio.current?.append(element);
+    if (element.paused) void element.play().catch(() => {});
+  }
+
+  /** Join the transcript and keep incoming playback silent until the supervisor opts in. */
+  async function join() {
     setBusy(true);
     setError("");
     const connection = new Room();
@@ -166,16 +176,11 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
       if (room.current !== connection) return;
       connection
         .on(RoomEvent.TrackSubscribed, (track) => {
-          if (track.kind === Track.Kind.Audio) {
-            const element = track.attach();
-            audio.current?.append(element);
-            if (element.paused) void element.play().catch(() => {});
-          }
+          if (track.kind === Track.Kind.Audio && speakerEnabled.current) playIncoming(track);
         })
         .on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((element) => element.remove()))
         .on(RoomEvent.AudioPlaybackStatusChanged, (playing) => {
-          if (!playing) setError("Audio playback is blocked. Use Enable audio to listen.");
-          else setError((current) => current.startsWith("Audio playback") ? "" : current);
+          setPlaybackBlocked(speakerEnabled.current && !playing);
         })
         .on(RoomEvent.LocalTrackUnpublished, () => {
           mic.current?.stop();
@@ -194,6 +199,9 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
           mic.current?.stop();
           mic.current = null;
           audio.current?.replaceChildren();
+          speakerEnabled.current = false;
+          setSpeakerOn(false);
+          setPlaybackBlocked(false);
           setConnected(false);
           setMicLive(false);
         });
@@ -206,17 +214,34 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
       setSnapshot(empty);
       cursor.current = 0;
       setConnected(true);
-      await connection.startAudio();
     } catch {
-      if (connection.state === "connected") {
-        setError("Audio playback is blocked. Use Enable audio to listen.");
-      } else {
-        await connection.disconnect();
-        if (mounted.current) setError("Could not join this call. Try listening again.");
-      }
+      await connection.disconnect();
+      if (mounted.current) setError("Could not join this call. Try opening the transcript again.");
     } finally {
       if (mounted.current) setBusy(false);
     }
+  }
+
+  /** Toggle only this browser's remote playback. Microphone publishing follows the call floor. */
+  function toggleSpeaker() {
+    const connection = room.current;
+    if (!connection) return;
+    const enabled = !speakerEnabled.current;
+    speakerEnabled.current = enabled;
+    setSpeakerOn(enabled);
+    setPlaybackBlocked(false);
+    // LiveKit can restart and unmute attached elements when the local microphone opens.
+    for (const remote of connection.remoteParticipants.values()) {
+      for (const publication of remote.audioTrackPublications.values()) {
+        const track = publication.audioTrack;
+        if (!track) continue;
+        if (enabled) playIncoming(track);
+        else track.detach().forEach((element) => element.remove());
+      }
+    }
+    if (enabled) void connection.startAudio().catch(() => {
+      if (speakerEnabled.current && room.current === connection) setPlaybackBlocked(true);
+    });
   }
 
   /** Check browser permissions before asking the bridge to suspend the agent. */
@@ -303,11 +328,10 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
   const live = speaking && mine && micLive;
   const agentUnavailable = connected && snapshot.agentAvailable === false;
   const waitingForKeypad = connected && snapshot.keypadActive === true;
-  const playbackBlocked = connected && error.startsWith("Audio playback");
-  const state = ended ? "Call ended" : !connected ? busy ? "Joining…" : "Ready to listen" : returning ? "Returning to agent…" :
+  const state = ended ? "Call ended" : !connected ? busy ? "Joining…" : "Ready to monitor" : returning ? "Returning to agent…" :
     connecting ? "Connecting mic…" : speaking ? mine ? live ? "Your mic is live" : "Taking over…" : "Supervisor speaking" :
-      waitingForKeypad ? "Waiting for keypad" : agentUnavailable ? "Agent disconnected" : "Listening";
-  const StatusIcon = ended ? PhoneOff : live ? Mic : agentUnavailable ? CircleAlert : connected ? Headphones : MicOff;
+      waitingForKeypad ? "Waiting for keypad" : agentUnavailable ? "Agent disconnected" : speakerOn ? "Listening" : "Transcript only";
+  const StatusIcon = ended ? PhoneOff : live ? Mic : agentUnavailable ? CircleAlert : speakerOn ? Headphones : MessageSquare;
 
   return (
     <section className={styles.conversation} aria-label="Selected call">
@@ -320,16 +344,22 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
         <div className={styles.audioControls} aria-label="Supervisor controls" role="group">
           <span role="status" className={styles.callStatus} data-state={live ? "live" : ended ? "ended" : "idle"}>
             <StatusIcon size={14} aria-hidden="true" />{state}</span>
-          {!ended && (!connected ? <Button size="sm" onClick={listen} disabled={busy}><Headphones aria-hidden="true" />{busy ? "Joining…" : "Listen"}</Button> :
-            playbackBlocked ? <Button size="sm" onClick={() => void room.current?.startAudio().catch(() => {})}>Enable audio</Button> :
+          {!ended && (!connected ? <Button size="sm" onClick={join} disabled={busy}><MessageSquare aria-hidden="true" />{busy ? "Joining…" : "View transcript"}</Button> :
             speaking && mine ? <Button size="sm" onClick={handBack} disabled={busy || !live}><ArrowLeftRight aria-hidden="true" />Hand back</Button> :
             <Button size="sm" onClick={takeOver} disabled={busy || waitingForKeypad || speaking || returning || connecting}>
               <Mic aria-hidden="true" />Take over call</Button>)}
-          {connected && !ended && <Button size="icon" variant="ghost" aria-label="Leave audio" title="Leave audio"
-            onClick={() => void room.current?.disconnect()}><HeadphoneOff aria-hidden="true" /></Button>}
+          {connected && !ended && <>
+            <Button size="icon" variant="ghost" aria-label="Call speaker" aria-pressed={speakerOn}
+              title={speakerOn ? "Mute call speaker" : "Unmute call speaker"} onClick={toggleSpeaker}>
+              {speakerOn ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+            </Button>
+            <Button size="icon" variant="ghost" aria-label="Leave call view" title="Leave call view"
+              onClick={() => void room.current?.disconnect()}><LogOut aria-hidden="true" /></Button>
+          </>}
         </div>
       </header>
       {error && !ended && <p className={styles.audioNotice} role="alert">{error}</p>}
+      {connected && playbackBlocked && !ended && <p className={styles.audioNotice} role="status">Browser blocked call audio. Turn the speaker off and back on to retry.</p>}
       {agentUnavailable && !ended && !speaking && !returning && <p className={styles.audioNotice}>The caller is still connected. You can take over.</p>}
       <CallActivity call={call} active={!ended} />
       <Conversation turns={snapshot.turns} call={call} identity={identity} connected={connected} ended={ended} />
@@ -367,7 +397,7 @@ function Conversation({ turns, call, identity, connected, ended }: {
         setAtLatest(atEnd);
       }}>
       <Transcript turns={turns} agent={call.agent} ownSpeaker={identity}
-        emptyMessage={ended ? "No transcript was captured here." : connected ? "Waiting for the first words." : "Listen to follow the conversation."} />
+        emptyMessage={ended ? "No transcript was captured here." : connected ? "Waiting for the first words." : "Open the transcript to follow the conversation."} />
     </div>
     {!atLatest && <Button className={styles.latest} size="sm" variant="outline" onClick={() => {
       if (viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;

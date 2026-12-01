@@ -141,7 +141,7 @@
   white-space: nowrap;
 }
 
-.audioControls button[aria-label="Leave audio"] { min-inline-size: 2.75rem; }
+.audioControls button[aria-label] { min-inline-size: 2.75rem; }
 .callStatus {
   display: flex;
   align-items: center;
