@@ -21,10 +21,12 @@ from pydantic import SecretStr
 from sarvam_conv_ai_sdk import AsyncSamvaadAgent, InteractionConfig, InteractionType
 from sarvam_conv_ai_sdk.messages.types import AudioEncoding, Role, ServerMsgType, UserIdentifierType
 
+from keypad import Keypad, watch_keypad
 from supervision import FRAME_BYTES, RATE, Supervision, handoff_context, handoff_tone, now, speak
 
 
 PHONE_IDENTITY = "test-phone"
+KEYPAD_RECONNECT_WINDOW = 20
 
 
 def settings(worker=False):
@@ -35,7 +37,10 @@ def settings(worker=False):
     for path in (root / ".env", root / ".env.local", spike / ".env"):
         values.update({name: value for name, value in dotenv_values(path).items() if value})
     values.update(os.environ)
-    required = dotenv_values(spike / ".env.example").keys() - {"SARVAM_APP_VERSION", "SARVAM_MODEL_API_KEY", "CANOPY_BRIDGE_SECRET", "CANOPY_PUBLIC_URL"}
+    required = dotenv_values(spike / ".env.example").keys() - {
+        "SARVAM_APP_VERSION", "SARVAM_MODEL_API_KEY", "CANOPY_BRIDGE_SECRET", "CANOPY_PUBLIC_URL",
+        "CANOPY_PIN_PEPPER", "CANOPY_PIN_DIGESTS",
+    }
     if worker:
         required = (required - {"SARVAM_APP_ID", "CIRCUIT_TEST_PHONE"}) | {"CANOPY_BRIDGE_SECRET", "CANOPY_PUBLIC_URL"}
     missing = sorted(name for name in required if not values.get(name))
@@ -108,6 +113,9 @@ async def run_call(config, job=None):
     outcome = "failed"
     stage = "LiveKit room connection"
     supervisor = None
+    keypad = None
+    keypad_enabled = bool(request and request.get("keypad"))
+    keypad_resumed_at = None
     agent = None
     session = 0
     buffering_context = False
@@ -164,13 +172,15 @@ async def run_call(config, job=None):
 
     async def on_event(event):
         """Apply Sarvam's conversation events to playback and timing."""
-        nonlocal speech_ended_at, interruptions, interaction_id
+        nonlocal speech_ended_at, interruptions, interaction_id, keypad_resumed_at
         if event.type == ServerMsgType.INTERACTION_CONNECTED:
             interaction_id = interaction_id or event.interaction_id
             ready.set()
             print("Sarvam voice session connected.")
         elif event.type == ServerMsgType.USER_SPEECH_END:
             speech_ended_at = monotonic()
+        elif event.type == ServerMsgType.USER_SPEECH_START and ordinary_playback:
+            keypad_resumed_at = None
         elif event.type == ServerMsgType.USER_INTERRUPT and ordinary_playback:
             started_at = monotonic()
             interruptions += 1
@@ -223,7 +233,7 @@ async def run_call(config, job=None):
             if caller_frames == 1:
                 print("First caller audio frame sent to Sarvam.")
 
-    async def start_agent(recap=False):
+    async def start_agent(recap=False, reconnecting=False):
         """Open an SDK session without touching the SIP participant or room."""
         nonlocal agent, session, accept_caller, ordinary_playback, buffering_context, context_heard
         session += 1
@@ -244,6 +254,18 @@ async def run_call(config, job=None):
             return deliver
 
         version = request["appVersion"] if request else config.get("SARVAM_APP_VERSION")
+        overrides = {}
+        if keypad_enabled:
+            overrides["agent_variables"] = {
+                "bridge_keypad_call": job["id"],
+                "bridge_pin_verified": bool(keypad and keypad.pin_verified),
+                "bridge_consent_confirmed": bool(keypad and keypad.consented),
+            }
+        if reconnecting:
+            overrides["initial_bot_message"] = (
+                "मैं अभी भी लाइन पर हूँ। कृपया अपनी बात जारी रखें।" if keypad.language == "hi"
+                else "I'm still here. Please go ahead."
+            )
         agent = AsyncSamvaadAgent(
             api_key=SecretStr(config["SARVAM_API_KEY"]),
             config=InteractionConfig(
@@ -252,6 +274,7 @@ async def run_call(config, job=None):
                 version=int(version) if version else None,
                 user_identifier=room_name, user_identifier_type=UserIdentifierType.CUSTOM,
                 interaction_type=InteractionType.CALL, sample_rate=RATE,
+                **overrides,
             ),
             audio_callback=current(on_audio), event_callback=current(on_event),
             transcript_callback=current(on_transcript) if job else None,
@@ -262,13 +285,32 @@ async def run_call(config, job=None):
         accept_caller = not recap
 
     async def watch_agent():
-        """Keep a dead SDK socket from ending a live supervisor segment."""
+        """Leave human segments intact and recover a keypad-interrupted SDK session once."""
+        recovered = False
         while not finished.is_set():
-            if accept_caller and agent and (sarvam_end.is_set() or not agent.is_connected()):
+            if (accept_caller and agent and not (keypad and keypad.active) and
+                    (sarvam_end.is_set() or not agent.is_connected())):
+                recover = (not recovered and keypad_resumed_at is not None and
+                           monotonic() - keypad_resumed_at < KEYPAD_RECONNECT_WINDOW)
                 with suppress(TimeoutError):
                     async with asyncio.timeout(2):
                         await replies.join()
                         await source.wait_for_playout()
+                if not accept_caller or (keypad and keypad.active) or (supervisor and supervisor.floor != "agent"):
+                    continue
+                if recover and keypad_resumed_at is not None and not finished.is_set():
+                    recovered = True
+                    keypad.active = True
+                    pause()
+                    agent_track.unmute()
+                    print("Sarvam closed after keypad capture. Reconnecting on the same SIP call.")
+                    try:
+                        await start_agent(reconnecting=True)
+                        continue
+                    except Exception as error:
+                        print(f"Could not reconnect Sarvam after keypad capture ({type(error).__name__}).")
+                    finally:
+                        keypad.active = False
                 finished.set()
                 return
             await asyncio.sleep(0.25)
@@ -277,6 +319,25 @@ async def run_call(config, job=None):
         """Play a brief transition tone once the supervisor mic has been revoked."""
         agent_track.unmute()
         await replies.put((generation, handoff_tone()))
+
+    async def keypad_prompt(text, language):
+        """Play the bridge's prompt on the phone without sending it into the SDK."""
+        pcm = await speak(models, text, language)
+        if not pcm:
+            raise RuntimeError("The keypad prompt is empty.")
+        agent_track.unmute()
+        await replies.put((generation, pcm))
+        await replies.join()
+        await source.wait_for_playout()
+
+    def resume_keypad():
+        """Restore ordinary agent audio when the keypad capture releases the floor."""
+        nonlocal accept_caller, ordinary_playback, keypad_resumed_at
+        clear_replies()
+        if not finished.is_set():
+            agent_track.unmute()
+            accept_caller = ordinary_playback = True
+            keypad_resumed_at = monotonic()
 
     async def resume(human, took_over):
         """Reconnect with a spoken recap when CALL mode cannot accept text history."""
@@ -368,6 +429,17 @@ async def run_call(config, job=None):
                                           transcript, pause, hold, resume, finished)
                 room.local_participant.register_rpc_method("canopy.supervise", supervisor.rpc)
                 tasks.append(asyncio.create_task(supervisor.watch()))
+                if keypad_enabled:
+                    keypad = Keypad(
+                        PHONE_IDENTITY, request["phoneNumber"], config, room.local_participant.publish_dtmf,
+                        keypad_prompt, pause, resume_keypad,
+                        lambda: (supervisor.floor == "agent" and not finished.is_set() and
+                                 agent.is_connected() and not sarvam_end.is_set()),
+                        transcript,
+                    )
+                    supervisor.keypad = keypad
+                    room.on("sip_dtmf_received", keypad.received)
+                    tasks.append(asyncio.create_task(watch_keypad(config, job["id"], keypad)))
                 try:
                     await asyncio.wait_for(livekit.room.update_room_metadata(api.UpdateRoomMetadataRequest(
                         room=room_name, metadata="canopy-live:" + started_at,

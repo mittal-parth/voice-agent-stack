@@ -15,14 +15,17 @@ Configure the web app and worker with the same LiveKit project and bridge secret
 
 ## D2: keypad input
 
-8. Capability `keypad`: the `check_pin` and `press_key` tools and the prompt snippet.
-9. Secure capture: `check_pin` pauses the agent, plays a Bulbul prompt and collects `sip_dtmf_received` digits; the backend checks them and returns only pass or fail. No digits reach a transcript, log or the LLM.
-10. Menu navigation: `press_key` sends tones with `publish_dtmf`.
-11. Consent: "press 1 to agree" saved as evidence for Track B.
+Enable **Keypad input** for the linked agent and install the `keypad` capability into its Sarvam draft. Create the following Sarvam API tools before installation. Each uses an authenticated `POST` to its matching path under `/api/tools/` on the Canopy HTTPS origin, with the `CANOPY_TOOL_SECRET` bearer credential and a 30-second timeout. Bind `call_id` to the `bridge_keypad_call` input variable as a fixed value for every tool. Add boolean inputs `bridge_pin_verified` and `bridge_consent_confirmed` for recovery. The worker supplies all three variables on bridged calls. Add the capability's prompt snippet to the draft and select the committed version in Canopy.
+
+- `check_pin` accepts `call_id` and optional `language` (`en` or `hi`, defaults to English). The worker pauses both directions of Sarvam audio, plays a Bulbul prompt, and checks one four-digit PIN per call. Set the worker-only `CANOPY_PIN_PEPPER` to a random secret of at least 32 bytes and `CANOPY_PIN_DIGESTS` to a JSON map from approved E.164 numbers to lowercase hex HMAC-SHA-256 digests of `<E.164 number>:<four-digit PIN>`. Provision digests without logging or storing plaintext PINs. The tool receives only `{ ok: boolean }`.
+- `press_key` accepts `call_id` and one `key` from `0`–`9`, `*`, or `#`. The worker sends the corresponding SIP event through LiveKit and returns `{ ok: boolean }`.
+- `request_keypad_consent` accepts `call_id` and the same optional `language`. The Bulbul prompt asks the caller to press 1 to agree to continue the current call. A valid press after the prompt adds one timestamped consent entry to the immutable transcript and Track B evidence export. A different key or no response yields `{ ok: false }`.
+
+The worker needs `SARVAM_MODEL_API_KEY` for both keypad prompts. The caller's microphone remains outside Sarvam and takeover is unavailable while keypad capture owns the floor. The supervisor can still monitor the call. If the Sarvam session closes within 20 seconds after capture and before the caller speaks again, the worker can open one new session on the same phone connection with the verification and consent outcomes.
 
 ## Tests
 
 - `python -m unittest discover -s spikes/bridge -v` covers floor ownership, context capture, missing microphones and supervisor disconnect.
 - The opt-in Playwright bridge fixture exercises authenticated Call now, the pre-dial gate, and concurrent completion replay against disposable Supabase.
 - The controlled phone check uses the stored LiveKit/Vobiz trunk and a configured test handset. It checks listen, takeover, hand-back, fact retention, and call/audit counts after replay.
-- D2 verification covers keypad handling and confirms captured digits never reach the transcript or logs.
+- The D2 worker tests cover phone identity, PIN checks and cleanup, exclusive keypad capture, outbound signaling, and scoped consent evidence. The opt-in bridge fixture also checks authenticated keypad command delivery, boolean results, and consent export after completion replay.

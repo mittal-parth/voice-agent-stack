@@ -85,6 +85,15 @@ class SupervisionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.supervisor.floor, "agent")
         self.assertEqual(self.transcript[0]["event"], "handoff_failed")
 
+    async def test_listening_stays_available_while_keypad_owns_the_floor(self):
+        self.supervisor.keypad = SimpleNamespace(active=True)
+        self.assertEqual((await self.rpc("status"))["floor"], "agent")
+        with self.assertRaises(rtc.RpcError):
+            await self.rpc("takeover")
+        self.service.update_participant.assert_not_awaited()
+        self.supervisor.keypad.active = False
+        self.assertEqual((await self.rpc("takeover"))["floor"], "connecting_mic")
+
     async def test_disconnect_returns_the_call(self):
         await self.rpc("takeover")
         self.supervisor.mic_subscribed(object(), self.publication, self.owner)

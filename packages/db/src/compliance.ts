@@ -1,7 +1,7 @@
 /** Store compliance decisions and evidence through the supervisor repository. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  compliancePolicyInput, defaultCompliancePolicy, type CallAudit, type CompliancePolicy, type GateDecision,
+  compliancePolicyInput, defaultCompliancePolicy, keypadConsentEvidence, type CallAudit, type CompliancePolicy, type GateDecision,
   type GateSource, type PreDialContact,
 } from "@canopy/core";
 import type { AuditedCall, DialList, DialListResult, DialListStatus, RecordedGateDecision } from "./types";
@@ -83,13 +83,15 @@ export function createComplianceRepository(db: SupabaseClient) {
       if (error) throw new Error("Could not load call evidence");
       if (!data) return null;
 
+      const consent = data.sarvam_call_id.startsWith("bridge:") ? keypadConsentEvidence(data.transcript) : null;
+      const evidence = consent ? { ...data, keypad_consent: consent } : data;
       const decisionId = (data.gate_decision as GateDecision | null)?.decisionId;
-      if (!decisionId) return data;
+      if (!decisionId) return evidence;
       const decision = await db.from("compliance_decisions").select(
         "id,agent_id,caller_id,source,registry,time_zone,policy,allowed,reason,evaluated_at",
       ).eq("id", decisionId).maybeSingle();
       if (decision.error) throw new Error("Could not load the pre-dial evidence");
-      return { ...data, pre_dial_evidence: decision.data };
+      return { ...evidence, pre_dial_evidence: decision.data };
     },
 
     /** Claim one upload so repeated form deliveries cannot submit a duplicate cohort. */
