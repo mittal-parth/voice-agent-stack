@@ -66,7 +66,8 @@
     "label": {
       "text": "Supervisor\nWeb browser",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -88,7 +89,8 @@
     "label": {
       "text": "Harbor console & API\nPre-dial checks",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -110,7 +112,8 @@
     "label": {
       "text": "Sarvam\nVoice Agents",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -132,7 +135,8 @@
     "label": {
       "text": "Supabase\nAuth · records · files",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -154,7 +158,8 @@
     "label": {
       "text": "Python worker\nLive call bridge",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -163,7 +168,7 @@
     "x": 24,
     "y": 566,
     "width": 172,
-    "height": 75,
+    "height": 88,
     "roughness": 1,
     "strokeWidth": 2,
     "fillStyle": "hachure",
@@ -176,7 +181,8 @@
     "label": {
       "text": "Caller\nPhone",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -185,7 +191,7 @@
     "x": 289,
     "y": 566,
     "width": 172,
-    "height": 75,
+    "height": 88,
     "roughness": 1,
     "strokeWidth": 2,
     "fillStyle": "hachure",
@@ -198,7 +204,8 @@
     "label": {
       "text": "Vobiz\nSIP trunk",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -207,7 +214,7 @@
     "x": 725,
     "y": 566,
     "width": 214,
-    "height": 75,
+    "height": 88,
     "roughness": 1,
     "strokeWidth": 2,
     "fillStyle": "hachure",
@@ -220,7 +227,8 @@
     "label": {
       "text": "LiveKit\nAudio room",
       "fontFamily": 1,
-      "fontSize": 21
+      "fontSize": 19,
+      "verticalAlign": "bottom"
     }
   },
   {
@@ -578,5 +586,349 @@
     "fontFamily": 1,
     "fontSize": 16,
     "strokeColor": "#c92a2a"
+  },
+  {
+    "id": "icon-monitor",
+    "type": "image",
+    "fileId": "asset-monitor",
+    "x": 99,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-nextjs",
+    "type": "image",
+    "fileId": "asset-nextjs",
+    "x": 434,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-react",
+    "type": "image",
+    "fileId": "asset-react",
+    "x": 471,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-typescript",
+    "type": "image",
+    "fileId": "asset-typescript",
+    "x": 508,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-tailwind",
+    "type": "image",
+    "fileId": "asset-tailwind",
+    "x": 545,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-node",
+    "type": "image",
+    "fileId": "asset-node",
+    "x": 582,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-sarvam",
+    "type": "image",
+    "fileId": "asset-sarvam",
+    "x": 1123,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-supabase",
+    "type": "image",
+    "fileId": "asset-supabase",
+    "x": 471,
+    "y": 368,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-postgres",
+    "type": "image",
+    "fileId": "asset-postgres",
+    "x": 508,
+    "y": 368,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-drizzle",
+    "type": "image",
+    "fileId": "asset-drizzle",
+    "x": 545,
+    "y": 368,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-python",
+    "type": "image",
+    "fileId": "asset-python",
+    "x": 821,
+    "y": 368,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-smartphone",
+    "type": "image",
+    "fileId": "asset-smartphone",
+    "x": 99,
+    "y": 574,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-vobiz",
+    "type": "image",
+    "fileId": "asset-vobiz",
+    "x": 364,
+    "y": 574,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-livekit",
+    "type": "image",
+    "fileId": "asset-livekit",
+    "x": 821,
+    "y": 574,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "tooling",
+    "type": "rectangle",
+    "x": 24,
+    "y": 685,
+    "width": 1217,
+    "height": 63,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "solid",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#495057",
+    "backgroundColor": "transparent",
+    "strokeStyle": "dashed"
+  },
+  {
+    "id": "tooling-label",
+    "type": "text",
+    "text": "Local development & checks",
+    "x": 48,
+    "y": 706,
+    "fontFamily": 1,
+    "fontSize": 19,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "icon-docker",
+    "type": "image",
+    "fileId": "asset-docker",
+    "x": 368,
+    "y": 703,
+    "width": 25,
+    "height": 25,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "tooling-docker",
+    "type": "text",
+    "text": "Docker",
+    "x": 402,
+    "y": 707,
+    "fontFamily": 1,
+    "fontSize": 17,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "icon-pnpm",
+    "type": "image",
+    "fileId": "asset-pnpm",
+    "x": 517,
+    "y": 703,
+    "width": 25,
+    "height": 25,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "tooling-pnpm",
+    "type": "text",
+    "text": "pnpm",
+    "x": 551,
+    "y": 707,
+    "fontFamily": 1,
+    "fontSize": 17,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "icon-turbo",
+    "type": "image",
+    "fileId": "asset-turbo",
+    "x": 661,
+    "y": 703,
+    "width": 25,
+    "height": 25,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "tooling-turbo",
+    "type": "text",
+    "text": "Turborepo",
+    "x": 695,
+    "y": 707,
+    "fontFamily": 1,
+    "fontSize": 17,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "icon-vitest",
+    "type": "image",
+    "fileId": "asset-vitest",
+    "x": 844,
+    "y": 703,
+    "width": 25,
+    "height": 25,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "tooling-vitest",
+    "type": "text",
+    "text": "Vitest",
+    "x": 878,
+    "y": 707,
+    "fontFamily": 1,
+    "fontSize": 17,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "icon-playwright",
+    "type": "image",
+    "fileId": "asset-playwright",
+    "x": 988,
+    "y": 703,
+    "width": 25,
+    "height": 25,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "tooling-playwright",
+    "type": "text",
+    "text": "Playwright",
+    "x": 1022,
+    "y": 707,
+    "fontFamily": 1,
+    "fontSize": 17,
+    "strokeColor": "#495057"
   }
 ]

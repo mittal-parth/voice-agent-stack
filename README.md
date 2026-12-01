@@ -6,9 +6,13 @@ Harbor is a supervisor console for teams that run Sarvam voice agents. Start cal
 
 ## Why we built it
 
-- A voice agent can handle routine calls. A supervisor still needs to know when to step in and what was already said.
-- A promise like “parso shaam” (“the evening after tomorrow”) should turn into a real callback, not a note someone has to remember.
-- Teams need to know why a call was allowed or blocked, what the caller agreed to, and what to follow up on. That should live next to the call, not in a separate spreadsheet.
+Sarvam runs the voice agent. Harbor fills the gaps that come up when a team runs those calls day to day.
+
+- **Step into a live call and hand it back.** Sarvam can transfer a call to a person. Harbor lets a supervisor listen, take over, then return the same call to the agent with a recap ([Retell AI](https://docs.retellai.com/features/live-monitoring) offers live listening and one-way takeover. [Vapi](https://docs.vapi.ai/calls/call-features) offers live listening and transfer controls. We found no documented hand-back with a recap in either). [Sarvam call transfer](https://docs.sarvam.ai/voice-agents/build/tools/call-transfer)
+- **Keep a callback promise.** Sarvam schedules campaigns and retries. Harbor turns a request like “parso shaam” into a confirmed callback and carries the reason into the next call ([Bland AI](https://university.bland.ai/modules/3/lesson-1) can schedule a follow-up from a call using a webhook). [Sarvam campaign scheduling](https://docs.sarvam.ai/voice-agents/deploy/campaigns/create-campaign)
+- **Check calls before and after dialing.** Sarvam provides campaign calling windows and call logs. Harbor also checks opt-outs and recent attempts before dialing, then flags issues in the transcript and keeps the evidence together ([Retell AI](https://docs.retellai.com/features/post-call-analysis) offers post-call analysis). [Sarvam call logs](https://docs.sarvam.ai/voice-agents/monitor/agent-analytics/call-logs)
+- **Use the phone keypad for private input.** Sarvam lists keypad input as planned. Harbor uses it for consent, phone menus, and PIN checks that return only pass or fail to the agent ([ElevenLabs](https://elevenlabs.io/docs/eleven-agents/customization/multimodal-input) accepts keypad digits as agent input). [Sarvam voice runtime](https://docs.sarvam.ai/voice-agents/build/run-time)
+- **Read a bill while the caller is still on the line.** Sarvam provides Document AI as a separate API. Harbor gives the caller a one-time upload link and returns the bill fields to the agent on the same call ([VocaLoop](https://vocaloop.ai/documentation) offers a similar photo upload workflow as an add-on for voice agents). [Sarvam Document AI](https://docs.sarvam.ai/api-reference/doc-ai/job/extract)
 
 ## Features
 
