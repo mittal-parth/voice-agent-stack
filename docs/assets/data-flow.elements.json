@@ -1,0 +1,582 @@
+[
+  {
+    "id": "title",
+    "type": "text",
+    "text": "How a call moves through Harbor",
+    "x": 24,
+    "y": 14,
+    "fontFamily": 1,
+    "fontSize": 34,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "subtitle",
+    "type": "text",
+    "text": "Call requests and records above · live phone audio below",
+    "x": 25,
+    "y": 64,
+    "fontFamily": 1,
+    "fontSize": 19,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "harbor",
+    "type": "rectangle",
+    "x": 361,
+    "y": 115,
+    "width": 611,
+    "height": 367,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "solid",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#495057",
+    "backgroundColor": "transparent",
+    "strokeStyle": "dashed"
+  },
+  {
+    "id": "harbor-label",
+    "type": "text",
+    "text": "HARBOR",
+    "x": 380,
+    "y": 125,
+    "fontFamily": 1,
+    "fontSize": 17,
+    "strokeColor": "#495057"
+  },
+  {
+    "id": "supervisor",
+    "type": "rectangle",
+    "x": 24,
+    "y": 167,
+    "width": 172,
+    "height": 88,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#c92a2a",
+    "backgroundColor": "#ffc9c9",
+    "label": {
+      "text": "Supervisor\nWeb browser",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "app",
+    "type": "rectangle",
+    "x": 395,
+    "y": 167,
+    "width": 248,
+    "height": 88,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#1971c2",
+    "backgroundColor": "#a5d8ff",
+    "label": {
+      "text": "Harbor console & API\nPre-dial checks",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "sarvam",
+    "type": "rectangle",
+    "x": 1027,
+    "y": 167,
+    "width": 214,
+    "height": 88,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#5f3dc4",
+    "backgroundColor": "#e5dbff",
+    "label": {
+      "text": "Sarvam\nVoice Agents",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "supabase",
+    "type": "rectangle",
+    "x": 395,
+    "y": 362,
+    "width": 248,
+    "height": 82,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#1971c2",
+    "backgroundColor": "#a5d8ff",
+    "label": {
+      "text": "Supabase\nAuth · records · files",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "worker",
+    "type": "rectangle",
+    "x": 725,
+    "y": 362,
+    "width": 214,
+    "height": 82,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#e8590c",
+    "backgroundColor": "#ffe8cc",
+    "label": {
+      "text": "Python worker\nLive call bridge",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "caller",
+    "type": "rectangle",
+    "x": 24,
+    "y": 566,
+    "width": 172,
+    "height": 75,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#c92a2a",
+    "backgroundColor": "#ffc9c9",
+    "label": {
+      "text": "Caller\nPhone",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "vobiz",
+    "type": "rectangle",
+    "x": 289,
+    "y": 566,
+    "width": 172,
+    "height": 75,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#5f3dc4",
+    "backgroundColor": "#e5dbff",
+    "label": {
+      "text": "Vobiz\nSIP trunk",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "livekit",
+    "type": "rectangle",
+    "x": 725,
+    "y": 566,
+    "width": 214,
+    "height": 75,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#2f9e44",
+    "backgroundColor": "#b2f2bb",
+    "label": {
+      "text": "LiveKit\nAudio room",
+      "fontFamily": 1,
+      "fontSize": 21
+    }
+  },
+  {
+    "id": "request",
+    "type": "arrow",
+    "x": 203,
+    "y": 211,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        185,
+        0
+      ]
+    ],
+    "strokeColor": "#c92a2a",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": null,
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "request-label",
+    "type": "text",
+    "text": "1. Start a call",
+    "x": 231,
+    "y": 181,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#c92a2a"
+  },
+  {
+    "id": "records",
+    "type": "arrow",
+    "x": 519,
+    "y": 262,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        93
+      ]
+    ],
+    "strokeColor": "#1971c2",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "records-label",
+    "type": "text",
+    "text": "2. Check policy;\n     save records",
+    "x": 535,
+    "y": 282,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#1971c2"
+  },
+  {
+    "id": "outbound",
+    "type": "arrow",
+    "x": 650,
+    "y": 186,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        370,
+        0
+      ]
+    ],
+    "strokeColor": "#1971c2",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": null,
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "outbound-label",
+    "type": "text",
+    "text": "3a. Direct dial request",
+    "x": 711,
+    "y": 156,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#1971c2"
+  },
+  {
+    "id": "bridge-job",
+    "type": "arrow",
+    "x": 651,
+    "y": 251,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        234,
+        0
+      ],
+      [
+        234,
+        103
+      ]
+    ],
+    "strokeColor": "#1971c2",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "bridge-job-label",
+    "type": "text",
+    "text": "3b. Bridge jobs and results",
+    "x": 665,
+    "y": 265,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#1971c2"
+  },
+  {
+    "id": "call-events",
+    "type": "arrow",
+    "x": 1020,
+    "y": 222,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        -370,
+        0
+      ]
+    ],
+    "strokeColor": "#5f3dc4",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": null,
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "call-events-label",
+    "type": "text",
+    "text": "4. Call events and tools",
+    "x": 706,
+    "y": 195,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#5f3dc4"
+  },
+  {
+    "id": "speech",
+    "type": "arrow",
+    "x": 946,
+    "y": 402,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        188,
+        0
+      ],
+      [
+        188,
+        -140
+      ]
+    ],
+    "strokeColor": "#e8590c",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "speech-label",
+    "type": "text",
+    "text": "5. Agent audio",
+    "x": 987,
+    "y": 412,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#e8590c"
+  },
+  {
+    "id": "room",
+    "type": "arrow",
+    "x": 832,
+    "y": 452,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        107
+      ]
+    ],
+    "strokeColor": "#e8590c",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "room-label",
+    "type": "text",
+    "text": "6. Room audio",
+    "x": 846,
+    "y": 493,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#e8590c"
+  },
+  {
+    "id": "sip",
+    "type": "arrow",
+    "x": 468,
+    "y": 604,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        250,
+        0
+      ]
+    ],
+    "strokeColor": "#5f3dc4",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "sip-label",
+    "type": "text",
+    "text": "7. SIP audio",
+    "x": 544,
+    "y": 573,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#5f3dc4"
+  },
+  {
+    "id": "phone",
+    "type": "arrow",
+    "x": 203,
+    "y": 604,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        79,
+        0
+      ]
+    ],
+    "strokeColor": "#c92a2a",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "phone-label",
+    "type": "text",
+    "text": "8. Phone",
+    "x": 205,
+    "y": 573,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#c92a2a"
+  },
+  {
+    "id": "monitoring",
+    "type": "arrow",
+    "x": 110,
+    "y": 262,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        243
+      ],
+      [
+        526,
+        243
+      ],
+      [
+        608,
+        317
+      ]
+    ],
+    "strokeColor": "#c92a2a",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": {
+      "type": 2
+    },
+    "startArrowhead": "arrow",
+    "endArrowhead": "arrow"
+  },
+  {
+    "id": "monitoring-label",
+    "type": "text",
+    "text": "9. Listen or speak over WebRTC",
+    "x": 263,
+    "y": 532,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#c92a2a"
+  }
+]
