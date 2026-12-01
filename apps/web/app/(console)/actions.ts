@@ -87,6 +87,7 @@ export async function callNow(form: FormData) {
       await db.queueBridgeCall(randomUUID(), {
         sarvamAgentId: agent.sarvam_agent_id, appVersion: agent.outbound_config.appVersion,
         phoneNumber: recipient.data, callerId: bridgeCallerId.data, gateDecision, dialBy,
+        ...(agent.capabilities.keypad ? { keypad: true } : {}),
       });
     } else if (sarvam && callback) {
       await sendOutbound(db, sarvam, callback, agent, recipient.data, gateDecision);

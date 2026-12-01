@@ -1,7 +1,7 @@
 /** Server-side access to Canopy tables through Supabase's Data API. */
 import { createClient } from "@supabase/supabase-js";
 import { createComplianceRepository } from "./compliance";
-import type { CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
+import type { BridgeKeypadCommand, CallbackStatus, ConfirmedCallback, FinishedCall, OutboundAttempt, StoredCall } from "@canopy/core";
 import type { AgentOutboundConfig, BridgeCallCompletion, BridgeCallJob, BridgeCallRequest, ConsoleAgent, ConsoleCall, OutboundReservation, QueuedCallback } from "./types";
 
 import { createDocumentRepository } from "./documents";
@@ -223,6 +223,43 @@ export function createCanopyRepository(url: string, secretKey: string) {
       return data.kind === "bridge_finished"
         ? { completion: data.data as BridgeCallCompletion }
         : { request: data.data as BridgeCallRequest };
+    },
+
+    /** Queue one short-lived operation for the worker that owns the active call. */
+    async queueBridgeKeypad(callId: string, command: BridgeKeypadCommand) {
+      const { error } = await db.from("call_events").insert({
+        id: command.id, sarvam_call_id: `bridge:${callId}`, kind: "keypad_requested", data: command,
+      });
+      if (error) throw new Error("Could not queue the keypad operation");
+    },
+
+    /** Claim a pending command once and discard commands whose tool request has expired. */
+    async claimBridgeKeypad(callId: string) {
+      const now = new Date().toISOString();
+      const { data: next, error } = await db.from("call_events").select("id")
+        .eq("sarvam_call_id", `bridge:${callId}`).eq("kind", "keypad_requested").gt("data->>deadline", now)
+        .order("occurred_at").order("id").limit(1).maybeSingle();
+      if (error) throw new Error("Could not find a queued keypad operation");
+      if (!next) return null;
+      const claim = await db.from("call_events").update({ kind: "keypad_claimed" })
+        .eq("id", next.id).eq("kind", "keypad_requested").select("data").maybeSingle();
+      if (claim.error) throw new Error("Could not claim the keypad operation");
+      return claim.data ? claim.data.data as BridgeKeypadCommand : null;
+    },
+
+    /** Record only the tool outcome and preserve the first worker response. */
+    async finishBridgeKeypad(callId: string, id: string, ok: boolean) {
+      const { error } = await db.from("call_events").update({ kind: "keypad_finished", data: { ok } })
+        .eq("sarvam_call_id", `bridge:${callId}`).eq("id", id).eq("kind", "keypad_claimed");
+      if (error) throw new Error("Could not record the keypad outcome");
+    },
+
+    /** Return the outcome to the waiting tool request. */
+    async getBridgeKeypadResult(callId: string, id: string): Promise<boolean | null> {
+      const { data, error } = await db.from("call_events").select("data")
+        .eq("sarvam_call_id", `bridge:${callId}`).eq("id", id).eq("kind", "keypad_finished").maybeSingle();
+      if (error) throw new Error("Could not read the keypad outcome");
+      return data ? data.data.ok === true : null;
     },
 
     /** Seal the first completion so retries always use the same immutable data. */

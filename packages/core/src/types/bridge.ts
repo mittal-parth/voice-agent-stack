@@ -2,12 +2,13 @@
 export type BridgeFloor = "agent" | "connecting_mic" | "supervisor" | "returning" | "ended";
 
 export type BridgeTurn = {
-  role: "agent" | "user" | "supervisor" | "handoff";
+  role: "agent" | "user" | "supervisor" | "handoff" | "keypad";
   text: string;
   at: string;
   speaker?: string;
   language?: string;
-  event?: "takeover" | "hand_back_requested" | "hand_back" | "handoff_failed";
+  event?: "takeover" | "hand_back_requested" | "hand_back" | "handoff_failed" | "keypad_consent";
+  prompted_at?: string;
   context?: string;
 };
 
@@ -25,3 +26,9 @@ export interface LiveBridgeSnapshot {
 }
 
 export type LiveBridgeCommand = "status" | "takeover" | "hand_back";
+
+export type KeypadOperation =
+  | { tool: "check_pin" | "request_keypad_consent"; language: "en" | "hi" }
+  | { tool: "press_key"; key: string };
+
+export type BridgeKeypadCommand = KeypadOperation & { id: string; deadline: string };

@@ -1,6 +1,7 @@
 /** Shared Canopy domain behavior and extension contracts. */
 export { CALLBACK_TIME_ZONE, confirmedCallback } from "./callbacks/slots";
 export { normalizeFinishedCall, phoneNumber } from "./calls";
+export { keypadConsentEvidence, keypadResultInput, keypadToolInput, keypadToolTimeoutMs } from "./keypad";
 export { auditCall, disclosureCapability } from "./compliance/audit";
 export {
   checkContact, compliancePolicyInput, defaultCompliancePolicy, getCallingWindow, isContactTimeZone,

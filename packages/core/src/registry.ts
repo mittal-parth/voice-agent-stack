@@ -53,10 +53,19 @@ capabilities.set("documents", {
   },
 });
 
-// Track implementations fill in the Sarvam installation details for these capabilities.
-for (const id of ["takeover", "keypad"]) {
-  capabilities.set(id, { id, settings: z.object({}), sarvam: { tools: [], variables: [], promptSnippet: "" } });
-}
+capabilities.set("takeover", {
+  id: "takeover", settings: z.object({}), sarvam: { tools: [], variables: [], promptSnippet: "" },
+});
+
+capabilities.set("keypad", {
+  id: "keypad",
+  settings: z.object({}),
+  sarvam: {
+    tools: ["check_pin", "press_key", "request_keypad_consent"],
+    variables: ["bridge_keypad_call", "bridge_pin_verified", "bridge_consent_confirmed"],
+    promptSnippet: "Use check_pin when verification requires a PIN. Never ask the caller to say a PIN, repeat digits, or send PIN digits to any tool. The bridge will prompt for keypad entry. Continue verification only when check_pin returns ok=true or bridge_pin_verified is already true. Use press_key for one key requested by an automated phone menu. Use request_keypad_consent when the caller should explicitly agree to continue this call. The bridge will explain the choice and ask for a key press. Treat only ok=true or bridge_consent_confirmed=true as agreement. Use these tools only on bridged calls with bridge_keypad_call set.",
+  },
+});
 
 capabilities.set(disclosureCapability.id, disclosureCapability);
 

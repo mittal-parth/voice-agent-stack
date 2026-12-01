@@ -7,6 +7,7 @@ export interface BridgeCallRequest extends OutboundAttempt {
   appVersion: number;
   callerId: string;
   dialBy: string;
+  keypad?: boolean;
 }
 
 export interface BridgeCallJob {

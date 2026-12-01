@@ -304,6 +304,7 @@ function SupervisorCall({ call, active }: { call: LiveBridgeCall; active: boolea
                 <li key={index} className={turn.role === "handoff" ? styles.transition : undefined}>
                   <strong>{turn.role === "agent" ? call.agent : turn.role === "user" ? "Caller" :
                     turn.role === "supervisor" ? turn.speaker === identity ? "You" : "Supervisor" :
+                    turn.role === "keypad" ? "Keypad" :
                       turn.event === "takeover" && turn.speaker === identity ? "You took over" : turn.text}</strong>
                   <time dateTime={turn.at}>{time.format(new Date(turn.at))}</time>
                   {turn.role !== "handoff" && <p>{turn.text}</p>}

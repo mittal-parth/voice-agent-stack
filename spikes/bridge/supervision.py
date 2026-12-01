@@ -101,6 +101,7 @@ class Supervision:
         self.speech = {}
         self.recognition = []
         self.last_failure = False
+        self.keypad = None
 
     def event(self, event, text, **fields):
         """Put a floor transition in both the live and completed transcript."""
@@ -130,7 +131,7 @@ class Supervision:
         if self.finished.is_set():
             return json.dumps({"floor": "ended", "owner": None, "turns": []})
         if command == "takeover":
-            if self.floor != "agent" or not self.client:
+            if self.floor != "agent" or not self.client or (self.keypad and self.keypad.active):
                 raise rtc.RpcError(1500, "Takeover is unavailable right now.")
             self.owner = identity
             self.floor = "connecting_mic"
