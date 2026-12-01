@@ -35,11 +35,11 @@ Harbor is a supervisor console for teams that run Sarvam voice agents. Start cal
 
 ## Data flow
 
-![Harbor data flow showing the supervisor, pre-dial checks, Supabase records, Sarvam agent events, and bridged phone audio through Vobiz and LiveKit](docs/assets/data-flow.svg)
+![Harbor data flow showing the Vercel console and API, Amazon Lightsail bridge and timers, Supabase, Sarvam, LiveKit, and Vobiz](docs/assets/data-flow.svg)
 
-[Editable Excalidraw diagram](docs/assets/data-flow.excalidraw)
+[Editable Excalidraw diagram](docs/assets/data-flow.excalidraw) · [Call sequence and interview guide](docs/call-sequence.md)
 
-The Harbor server checks whether a call can go ahead before it asks Sarvam to dial or queues it for the bridge. On bridged calls, phone audio travels through Vobiz and a LiveKit room. The bridge connects the room to the Sarvam agent, and the supervisor joins the room from the browser. Finished call events go back to Harbor, which stores the transcript and evidence in Supabase.
+The Harbor API on Vercel checks whether a call can go ahead before it queues it for the bridge or asks Sarvam to dial directly. The Python worker on Amazon Lightsail claims bridged calls and connects the Sarvam agent to a LiveKit room. Vobiz connects the caller’s phone to that room, and the supervisor joins it from the browser. Lightsail also runs the timers that ask Harbor to check bill processing and due callbacks. Harbor saves call records and compliance evidence in Supabase.
 
 ## Stack
 
@@ -47,6 +47,7 @@ The Harbor server checks whether a call can go ahead before it asks Sarvam to di
 - **Sign-in, records, and uploads** — Supabase Auth, Postgres, and Storage; Drizzle for database migrations
 - **Voice agents and document extraction** — Sarvam Voice Agents, Sarvam MCP, and Sarvam Document AI
 - **Phone and live audio** — Vobiz SIP, LiveKit, and a Python bridge worker
+- **Hosting and scheduled jobs** — Vercel for the web app and APIs, Amazon Lightsail for the worker and systemd timers
 - **Monorepo and checks** — pnpm, Turborepo, Vitest, and Playwright
 
 ## Run locally

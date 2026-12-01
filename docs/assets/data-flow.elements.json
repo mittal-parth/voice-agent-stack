@@ -20,12 +20,12 @@
     "strokeColor": "#495057"
   },
   {
-    "id": "harbor",
+    "id": "lightsail",
     "type": "rectangle",
-    "x": 361,
-    "y": 115,
-    "width": 611,
-    "height": 367,
+    "x": 708,
+    "y": 328,
+    "width": 349,
+    "height": 232,
     "roughness": 1,
     "strokeWidth": 2,
     "fillStyle": "solid",
@@ -33,19 +33,9 @@
       "type": 3
     },
     "fontFamily": 1,
-    "strokeColor": "#495057",
+    "strokeColor": "#e8590c",
     "backgroundColor": "transparent",
     "strokeStyle": "dashed"
-  },
-  {
-    "id": "harbor-label",
-    "type": "text",
-    "text": "HARBOR",
-    "x": 380,
-    "y": 125,
-    "fontFamily": 1,
-    "fontSize": 17,
-    "strokeColor": "#495057"
   },
   {
     "id": "supervisor",
@@ -87,7 +77,7 @@
     "strokeColor": "#1971c2",
     "backgroundColor": "#a5d8ff",
     "label": {
-      "text": "Harbor console & API\nPre-dial checks",
+      "text": "Harbor console & API\nNext.js on Vercel",
       "fontFamily": 1,
       "fontSize": 19,
       "verticalAlign": "bottom"
@@ -110,7 +100,7 @@
     "strokeColor": "#5f3dc4",
     "backgroundColor": "#e5dbff",
     "label": {
-      "text": "Sarvam\nVoice Agents",
+      "text": "Sarvam\nVoice & document AI",
       "fontFamily": 1,
       "fontSize": 19,
       "verticalAlign": "bottom"
@@ -133,7 +123,7 @@
     "strokeColor": "#1971c2",
     "backgroundColor": "#a5d8ff",
     "label": {
-      "text": "Supabase\nAuth · records · files",
+      "text": "Supabase\nSign-in, records & files",
       "fontFamily": 1,
       "fontSize": 19,
       "verticalAlign": "bottom"
@@ -143,7 +133,7 @@
     "id": "worker",
     "type": "rectangle",
     "x": 725,
-    "y": 362,
+    "y": 385,
     "width": 214,
     "height": 82,
     "roughness": 1,
@@ -156,7 +146,7 @@
     "strokeColor": "#e8590c",
     "backgroundColor": "#ffe8cc",
     "label": {
-      "text": "Python worker\nLive call bridge",
+      "text": "Python bridge worker\nRuns the live call",
       "fontFamily": 1,
       "fontSize": 19,
       "verticalAlign": "bottom"
@@ -166,7 +156,7 @@
     "id": "caller",
     "type": "rectangle",
     "x": 24,
-    "y": 566,
+    "y": 641,
     "width": 172,
     "height": 88,
     "roughness": 1,
@@ -189,7 +179,7 @@
     "id": "vobiz",
     "type": "rectangle",
     "x": 289,
-    "y": 566,
+    "y": 641,
     "width": 172,
     "height": 88,
     "roughness": 1,
@@ -212,7 +202,7 @@
     "id": "livekit",
     "type": "rectangle",
     "x": 725,
-    "y": 566,
+    "y": 641,
     "width": 214,
     "height": 88,
     "roughness": 1,
@@ -292,8 +282,8 @@
   {
     "id": "records-label",
     "type": "text",
-    "text": "2. Check policy;\n     save records",
-    "x": 535,
+    "text": "2. Check policy,\n     save records",
+    "x": 361,
     "y": 282,
     "fontFamily": 1,
     "fontSize": 16,
@@ -326,7 +316,7 @@
   {
     "id": "outbound-label",
     "type": "text",
-    "text": "3a. Direct dial request",
+    "text": "3a. Direct dial option",
     "x": 711,
     "y": 156,
     "fontFamily": 1,
@@ -344,12 +334,16 @@
         0
       ],
       [
-        234,
+        49,
         0
       ],
       [
-        234,
-        103
+        49,
+        154
+      ],
+      [
+        67,
+        154
       ]
     ],
     "strokeColor": "#1971c2",
@@ -364,8 +358,8 @@
   {
     "id": "bridge-job-label",
     "type": "text",
-    "text": "3b. Bridge jobs and results",
-    "x": 665,
+    "text": "3b. Claim jobs and report results",
+    "x": 720,
     "y": 265,
     "fontFamily": 1,
     "fontSize": 16,
@@ -398,7 +392,7 @@
   {
     "id": "call-events-label",
     "type": "text",
-    "text": "4. Call events and tools",
+    "text": "4. Call events and agent tools",
     "x": 706,
     "y": 195,
     "fontFamily": 1,
@@ -409,19 +403,19 @@
     "id": "speech",
     "type": "arrow",
     "x": 946,
-    "y": 402,
+    "y": 426,
     "points": [
       [
         0,
         0
       ],
       [
-        188,
+        206,
         0
       ],
       [
         188,
-        -140
+        -164
       ]
     ],
     "strokeColor": "#e8590c",
@@ -437,8 +431,8 @@
     "id": "speech-label",
     "type": "text",
     "text": "5. Agent audio",
-    "x": 987,
-    "y": 412,
+    "x": 1085,
+    "y": 445,
     "fontFamily": 1,
     "fontSize": 16,
     "strokeColor": "#e8590c"
@@ -446,16 +440,24 @@
   {
     "id": "room",
     "type": "arrow",
-    "x": 832,
-    "y": 452,
+    "x": 946,
+    "y": 447,
     "points": [
       [
         0,
         0
       ],
       [
-        0,
-        107
+        82,
+        22
+      ],
+      [
+        82,
+        149
+      ],
+      [
+        -36,
+        187
       ]
     ],
     "strokeColor": "#e8590c",
@@ -471,8 +473,8 @@
     "id": "room-label",
     "type": "text",
     "text": "6. Room audio",
-    "x": 846,
-    "y": 493,
+    "x": 1048,
+    "y": 570,
     "fontFamily": 1,
     "fontSize": 16,
     "strokeColor": "#e8590c"
@@ -481,7 +483,7 @@
     "id": "sip",
     "type": "arrow",
     "x": 468,
-    "y": 604,
+    "y": 679,
     "points": [
       [
         0,
@@ -506,7 +508,7 @@
     "type": "text",
     "text": "7. SIP audio",
     "x": 544,
-    "y": 573,
+    "y": 648,
     "fontFamily": 1,
     "fontSize": 16,
     "strokeColor": "#5f3dc4"
@@ -515,7 +517,7 @@
     "id": "phone",
     "type": "arrow",
     "x": 203,
-    "y": 604,
+    "y": 679,
     "points": [
       [
         0,
@@ -540,7 +542,7 @@
     "type": "text",
     "text": "8. Phone",
     "x": 205,
-    "y": 573,
+    "y": 648,
     "fontFamily": 1,
     "fontSize": 16,
     "strokeColor": "#c92a2a"
@@ -557,15 +559,15 @@
       ],
       [
         0,
-        243
+        315
       ],
       [
         526,
-        243
+        315
       ],
       [
         608,
-        317
+        392
       ]
     ],
     "strokeColor": "#c92a2a",
@@ -580,9 +582,9 @@
   {
     "id": "monitoring-label",
     "type": "text",
-    "text": "9. Listen or speak over WebRTC",
+    "text": "9. Listen or speak from the browser",
     "x": 263,
-    "y": 532,
+    "y": 603,
     "fontFamily": 1,
     "fontSize": 16,
     "strokeColor": "#c92a2a"
@@ -605,7 +607,7 @@
     "id": "icon-nextjs",
     "type": "image",
     "fileId": "asset-nextjs",
-    "x": 434,
+    "x": 423,
     "y": 175,
     "width": 22,
     "height": 22,
@@ -619,7 +621,7 @@
     "id": "icon-react",
     "type": "image",
     "fileId": "asset-react",
-    "x": 471,
+    "x": 457,
     "y": 175,
     "width": 22,
     "height": 22,
@@ -633,7 +635,7 @@
     "id": "icon-typescript",
     "type": "image",
     "fileId": "asset-typescript",
-    "x": 508,
+    "x": 491,
     "y": 175,
     "width": 22,
     "height": 22,
@@ -647,7 +649,7 @@
     "id": "icon-tailwind",
     "type": "image",
     "fileId": "asset-tailwind",
-    "x": 545,
+    "x": 525,
     "y": 175,
     "width": 22,
     "height": 22,
@@ -661,7 +663,7 @@
     "id": "icon-node",
     "type": "image",
     "fileId": "asset-node",
-    "x": 582,
+    "x": 559,
     "y": 175,
     "width": 22,
     "height": 22,
@@ -732,7 +734,7 @@
     "type": "image",
     "fileId": "asset-python",
     "x": 821,
-    "y": 368,
+    "y": 392,
     "width": 22,
     "height": 22,
     "status": "saved",
@@ -746,7 +748,7 @@
     "type": "image",
     "fileId": "asset-smartphone",
     "x": 99,
-    "y": 574,
+    "y": 649,
     "width": 22,
     "height": 22,
     "status": "saved",
@@ -760,7 +762,7 @@
     "type": "image",
     "fileId": "asset-vobiz",
     "x": 364,
-    "y": 574,
+    "y": 649,
     "width": 22,
     "height": 22,
     "status": "saved",
@@ -774,7 +776,7 @@
     "type": "image",
     "fileId": "asset-livekit",
     "x": 821,
-    "y": 574,
+    "y": 649,
     "width": 22,
     "height": 22,
     "status": "saved",
@@ -787,7 +789,7 @@
     "id": "tooling",
     "type": "rectangle",
     "x": 24,
-    "y": 685,
+    "y": 760,
     "width": 1217,
     "height": 63,
     "roughness": 1,
@@ -806,7 +808,7 @@
     "type": "text",
     "text": "Local development & checks",
     "x": 48,
-    "y": 706,
+    "y": 781,
     "fontFamily": 1,
     "fontSize": 19,
     "strokeColor": "#495057"
@@ -816,7 +818,7 @@
     "type": "image",
     "fileId": "asset-docker",
     "x": 368,
-    "y": 703,
+    "y": 778,
     "width": 25,
     "height": 25,
     "status": "saved",
@@ -830,7 +832,7 @@
     "type": "text",
     "text": "Docker",
     "x": 402,
-    "y": 707,
+    "y": 782,
     "fontFamily": 1,
     "fontSize": 17,
     "strokeColor": "#495057"
@@ -840,7 +842,7 @@
     "type": "image",
     "fileId": "asset-pnpm",
     "x": 517,
-    "y": 703,
+    "y": 778,
     "width": 25,
     "height": 25,
     "status": "saved",
@@ -854,7 +856,7 @@
     "type": "text",
     "text": "pnpm",
     "x": 551,
-    "y": 707,
+    "y": 782,
     "fontFamily": 1,
     "fontSize": 17,
     "strokeColor": "#495057"
@@ -864,7 +866,7 @@
     "type": "image",
     "fileId": "asset-turbo",
     "x": 661,
-    "y": 703,
+    "y": 778,
     "width": 25,
     "height": 25,
     "status": "saved",
@@ -878,7 +880,7 @@
     "type": "text",
     "text": "Turborepo",
     "x": 695,
-    "y": 707,
+    "y": 782,
     "fontFamily": 1,
     "fontSize": 17,
     "strokeColor": "#495057"
@@ -888,7 +890,7 @@
     "type": "image",
     "fileId": "asset-vitest",
     "x": 844,
-    "y": 703,
+    "y": 778,
     "width": 25,
     "height": 25,
     "status": "saved",
@@ -902,7 +904,7 @@
     "type": "text",
     "text": "Vitest",
     "x": 878,
-    "y": 707,
+    "y": 782,
     "fontFamily": 1,
     "fontSize": 17,
     "strokeColor": "#495057"
@@ -912,7 +914,7 @@
     "type": "image",
     "fileId": "asset-playwright",
     "x": 988,
-    "y": 703,
+    "y": 778,
     "width": 25,
     "height": 25,
     "status": "saved",
@@ -926,9 +928,115 @@
     "type": "text",
     "text": "Playwright",
     "x": 1022,
-    "y": 707,
+    "y": 782,
     "fontFamily": 1,
     "fontSize": 17,
     "strokeColor": "#495057"
+  },
+  {
+    "id": "lightsail-label",
+    "type": "text",
+    "text": "Amazon Lightsail (AWS)",
+    "x": 755,
+    "y": 341,
+    "fontFamily": 1,
+    "fontSize": 22,
+    "strokeColor": "#a63b00"
+  },
+  {
+    "id": "icon-vercel",
+    "type": "image",
+    "fileId": "asset-vercel",
+    "x": 593,
+    "y": 175,
+    "width": 22,
+    "height": 22,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "icon-lightsail",
+    "type": "image",
+    "fileId": "asset-lightsail",
+    "x": 719,
+    "y": 338,
+    "width": 29,
+    "height": 29,
+    "status": "saved",
+    "scale": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "timers",
+    "type": "rectangle",
+    "x": 725,
+    "y": 480,
+    "width": 276,
+    "height": 65,
+    "roughness": 1,
+    "strokeWidth": 2,
+    "fillStyle": "hachure",
+    "roundness": {
+      "type": 3
+    },
+    "fontFamily": 1,
+    "strokeColor": "#e8590c",
+    "backgroundColor": "#ffe8cc",
+    "label": {
+      "text": "systemd timers\nCheck bills and callbacks",
+      "fontSize": 17,
+      "fontFamily": 1,
+      "verticalAlign": "middle"
+    }
+  },
+  {
+    "id": "cron",
+    "type": "arrow",
+    "x": 718,
+    "y": 512,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        -38,
+        0
+      ],
+      [
+        -38,
+        -178
+      ],
+      [
+        -105,
+        -178
+      ],
+      [
+        -105,
+        -250
+      ]
+    ],
+    "strokeColor": "#e8590c",
+    "strokeWidth": 2,
+    "roughness": 1,
+    "roundness": null,
+    "startArrowhead": null,
+    "endArrowhead": "arrow",
+    "strokeStyle": "dashed"
+  },
+  {
+    "id": "cron-label",
+    "type": "text",
+    "text": "10. Trigger Harbor jobs",
+    "x": 455,
+    "y": 500,
+    "fontFamily": 1,
+    "fontSize": 16,
+    "strokeColor": "#a63b00"
   }
 ]
