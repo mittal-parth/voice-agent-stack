@@ -213,6 +213,7 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     await page.reload();
     await page.locator(`a[href="/?call=${written.data?.[0]?.id}"]`).click();
     await expect(page.getByText("I can hear you clearly.")).toBeVisible();
+    await expect(page).toHaveTitle("Harbor");
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     await page.screenshot({ path: testInfo.outputPath("call-overview.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
