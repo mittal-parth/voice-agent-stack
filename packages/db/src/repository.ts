@@ -9,7 +9,7 @@ import { createDocumentRepository } from "./documents";
 export type * from "./types";
 
 const agentIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-const callbackColumns = "id,phrase,scheduled_at,reason,language,status,status_detail,calls!inner(agent_id,phone_number,agents!inner(name))";
+const callbackColumns = "id,phrase,scheduled_at,reason,language,status,status_detail,calls!inner(agent_id,phone_number,sarvam_call_id,agents!inner(name))";
 const agentColumns = "id,sarvam_agent_id,name,capabilities,outbound_config";
 
 /** Build a stateless client for operations already authorized by Canopy. */
@@ -225,6 +225,47 @@ export function createCanopyRepository(url: string, secretKey: string) {
         : { request: data.data as BridgeCallRequest };
     },
 
+    /** Save the first callback the supervisor confirmed with the caller. */
+    async confirmBridgeCallback(id: string, request: BridgeCallRequest, variables: Record<string, unknown>) {
+      const update = db.from("call_events").update({
+        data: { ...request, supervisorCallback: variables, callbackRevision: crypto.randomUUID() },
+      }).eq("id", id).eq("kind", "bridge_claimed").is("data->>supervisorCallback", null);
+      if (request.callbackRevision) update.eq("data->>callbackRevision", request.callbackRevision);
+      else update.is("data->>callbackRevision", null);
+      const { data, error } = await update.select("id").maybeSingle();
+      if (error) throw new Error("Could not confirm the bridge callback");
+      return Boolean(data);
+    },
+
+    /** Persist a proposal, approval or cancellation only while the source call is open. */
+    async updateBridgeAgentCallback(id: string, request: BridgeCallRequest, agentCallback: BridgeCallRequest["agentCallback"]) {
+      const update = db.from("call_events").update({
+        data: { ...request, supervisorCallback: undefined, agentCallback, callbackRevision: crypto.randomUUID() },
+      }).eq("id", id).eq("kind", "bridge_claimed");
+      if (request.callbackRevision) update.eq("data->>callbackRevision", request.callbackRevision);
+      else update.is("data->>callbackRevision", null);
+      const { data, error } = await update.select("id").maybeSingle();
+      if (error) throw new Error("Could not save the agent’s callback");
+      return Boolean(data);
+    },
+
+    /** Record whether the caller's latest turn explicitly accepted the open offer. */
+    async recordBridgeCallbackAnswer(callId: string, proposal: string, at: string, accepted: boolean) {
+      const { error } = await db.from("call_events").insert({
+        sarvam_call_id: `bridge:${callId}`, kind: "bridge_callback_answer", data: { proposal, at, accepted },
+      });
+      if (error) throw new Error("Could not record the caller's answer");
+    },
+
+    /** Read the newest caller turn, including explicit revisions or refusals. */
+    async bridgeCallbackAccepted(callId: string, proposal: string) {
+      const { data, error } = await db.from("call_events").select("data")
+        .eq("sarvam_call_id", `bridge:${callId}`).eq("kind", "bridge_callback_answer")
+        .eq("data->>proposal", proposal).order("data->>at", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error("Could not verify the caller's answer");
+      return data?.data.accepted === true;
+    },
+
     /** Queue one short-lived operation for the worker that owns the active call. */
     async queueBridgeKeypad(callId: string, command: BridgeKeypadCommand) {
       const { error } = await db.from("call_events").insert({
@@ -264,8 +305,12 @@ export function createCanopyRepository(url: string, secretKey: string) {
 
     /** Seal the first completion so retries always use the same immutable data. */
     async sealBridgeCall(id: string, completion: BridgeCallCompletion) {
-      const { data, error } = await db.from("call_events").update({ kind: "bridge_finished", data: completion })
-        .eq("id", id).eq("kind", "bridge_claimed").select("data").maybeSingle();
+      const update = db.from("call_events").update({ kind: "bridge_finished", data: completion })
+        .eq("id", id).eq("kind", "bridge_claimed");
+      // A concurrent callback confirmation must be read before the call is sealed.
+      if (completion.request.callbackRevision) update.eq("data->>callbackRevision", completion.request.callbackRevision);
+      else update.is("data->>callbackRevision", null);
+      const { data, error } = await update.select("data").maybeSingle();
       if (error) throw new Error("Could not seal the bridge result");
       return data ? data.data as BridgeCallCompletion : null;
     },

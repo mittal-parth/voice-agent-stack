@@ -7,7 +7,30 @@ export interface BridgeCallRequest extends OutboundAttempt {
   appVersion: number;
   callerId: string;
   dialBy: string;
+  takeover?: boolean;
   keypad?: boolean;
+  callbacks?: boolean;
+  documents?: boolean;
+  durationSeconds?: number;
+  supervisorCallback?: Record<string, unknown>;
+  callbackRevision?: string;
+  agentCallback?: {
+    id: string;
+    phrase: ConfirmedCallback["phrase"];
+    language: ConfirmedCallback["language"];
+    slot: string;
+    signature: string;
+    line: string;
+    offeredAt?: string;
+    confirmed?: Record<string, unknown>;
+  } | null;
+  callbackContext?: {
+    phrase: string;
+    reason: string;
+    language: ConfirmedCallback["language"];
+    initialLanguage: "English" | "Hindi";
+    opening: string;
+  };
 }
 
 export interface BridgeCallJob {
@@ -56,6 +79,7 @@ export interface QueuedCallback {
   calls: {
     agent_id: string;
     phone_number: string;
+    sarvam_call_id: string;
     agents: { name: string };
   };
 }
@@ -82,7 +106,7 @@ export interface AuditedCall {
   call_id: string;
   findings: import("@canopy/core").AuditFinding[];
   opted_out: boolean;
-  calls: ConsoleCall & { agents: { name: string } };
+  calls: ConsoleCall & { agents: { name: string }; gate_decision: import("@canopy/core").GateDecision | null };
 }
 
 export interface RecordedGateDecision {
@@ -92,6 +116,11 @@ export interface RecordedGateDecision {
   allowed: boolean;
   reason: string;
   evaluated_at: string;
+  time_zone: string;
+  caller_id: string;
+  registry: import("@canopy/core").PreDialContact["registry"];
+  policy: import("@canopy/core").CompliancePolicy;
+  reserved: boolean;
   agents: { name: string };
 }
 

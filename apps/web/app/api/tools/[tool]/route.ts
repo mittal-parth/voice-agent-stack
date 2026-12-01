@@ -1,8 +1,7 @@
 /** Serve registered in-call tools to authenticated Sarvam requests. */
-import { randomUUID } from "node:crypto";
-import { setTimeout } from "node:timers/promises";
-import { capabilities, dispatchTool, isToolAuthorized, keypadToolInput, keypadToolTimeoutMs } from "@canopy/core";
-import { repository } from "../../../../lib/canopy";
+import { capabilities, dispatchTool, isToolAuthorized } from "@canopy/core";
+import { handleBridgeCallbackTool } from "../../../../lib/callbacks";
+import { runKeypadTool } from "../../../../lib/keypad";
 
 export const maxDuration = 30;
 
@@ -16,27 +15,12 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tool
   const payload = await request.json().catch(() => undefined);
   if (payload === undefined) return Response.json({ error: "Invalid JSON" }, { status: 400 });
 
+  if (tool === "resolve_callback" || (tool === "propose_callback" && payload && typeof payload === "object" && "call_id" in payload)) {
+    return handleBridgeCallbackTool(tool, payload, authorizationSecret!);
+  }
+
   if (capabilities.get("keypad")?.sarvam.tools.includes(tool)) {
-    const input = keypadToolInput(tool, payload);
-    if (!input) return Response.json({ error: "Invalid tool input" }, { status: 400 });
-    const db = repository();
-    const job = (await db?.findBridgeCall(input.callId))?.request;
-    let ok = false;
-    // The SIP leg has ended by this point even if a crashed worker left the job claimed.
-    if (db && job?.keypad && Date.now() < Date.parse(job.dialBy) + 240_000 && !request.signal.aborted) {
-      const id = randomUUID();
-      const deadline = Date.now() + keypadToolTimeoutMs;
-      await db.queueBridgeKeypad(input.callId, { ...input.operation, id, deadline: new Date(deadline).toISOString() });
-      while (!request.signal.aborted && Date.now() < deadline) {
-        const result = await db.getBridgeKeypadResult(input.callId, id);
-        if (result !== null) {
-          ok = result;
-          break;
-        }
-        await setTimeout(350);
-      }
-    }
-    return Response.json({ ok }, { headers: { "Cache-Control": "no-store" } });
+    return runKeypadTool(tool, payload, request.signal);
   }
 
   const { body, status } = await dispatchTool(tool, payload, {

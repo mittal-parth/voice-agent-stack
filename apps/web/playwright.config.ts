@@ -27,6 +27,10 @@ export default defineConfig({
       CANOPY_TEST_COMPLIANCE_TIME: `${new Date().toISOString().slice(0, 10)}T06:30:00.000Z`,
       CANOPY_BRIDGE_SECRET: bridge ? "local-bridge-fixture-secret" : "",
       CANOPY_BRIDGE_CALLER_ID: bridge ? "+12025550124" : "",
+      ...(bridge ? {
+        LIVEKIT_URL: "http://127.0.0.1:3105", LIVEKIT_API_KEY: "local-livekit-fixture",
+        LIVEKIT_API_SECRET: "local-livekit-fixture-secret-only",
+      } : {}),
     } : undefined,
     timeout: 60_000,
   },

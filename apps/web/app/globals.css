@@ -60,7 +60,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .agent-id, .mono, time { font-family: var(--mono); }
 .agent-id { font-size: .8rem; overflow-wrap: anywhere; }
 .agent-id + .pill { display: inline-flex; align-items: center; gap: .38rem; border: 1px solid var(--line); border-radius: .4rem; padding: .16rem .48rem; color: var(--muted); background: var(--rail); font: 550 .73rem/1.35 var(--font-geist-sans), sans-serif; }
-.pill::before { content: ""; width: .38rem; height: .38rem; flex: none; border-radius: 50%; background: currentColor; }
+.pill > svg { flex: none; }
 .pill-good { color: var(--accent); background: var(--tint); border-color: #cbd8f4; }
 .pill-attention { color: var(--amber-ink); background: #fff8e9; border-color: #ecdbb8; }
 .empty-state { text-align: center; padding: 1.35rem .75rem; color: var(--muted); }
@@ -177,3 +177,63 @@ form .form-stack, [data-slot="card-content"] > form + form { margin-top: .8rem; 
 .evidence-transcript summary { cursor: pointer; font-weight: 550; }
 .evidence-transcript[open] summary { margin-bottom: .8rem; }
 .evidence-export { justify-self: start; }
+
+/* The call transcript has a shared, read-only chat layout across the console. */
+.chat-empty { margin: 1.5rem 0; color: var(--muted); text-align: center; }
+.chat-transcript { display: grid; gap: .75rem; list-style: none; margin: 0 auto; max-inline-size: 56rem; padding: 0; }
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-self: start;
+  max-inline-size: min(92%, 60ch);
+  min-inline-size: 0;
+}
+
+.chat-message[data-speaker="agent"], .chat-message[data-speaker="supervisor"] { justify-self: end; align-items: end; }
+.chat-message > div, .chat-event > div { display: flex; align-items: center; gap: .25rem .5rem; }
+.chat-message > div { flex-wrap: wrap; margin-block-end: .25rem; color: var(--muted); font-size: .75rem; }
+.chat-message strong { color: var(--text); font-weight: 630; overflow-wrap: anywhere; }
+.chat-message time, .chat-event time { white-space: nowrap; font-size: .67rem; }
+
+.chat-message > p {
+  margin: 0;
+  padding: .5rem .75rem;
+  border-radius: var(--radius);
+  border-start-start-radius: .25rem;
+  background: var(--rail);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.chat-message[data-speaker="agent"] > p,
+.chat-message[data-speaker="supervisor"] > p {
+  border-start-start-radius: var(--radius);
+  border-start-end-radius: .25rem;
+}
+
+.chat-message[data-speaker="agent"] > p { background: var(--tint); }
+.chat-message[data-speaker="supervisor"] > p { background: var(--amber); }
+
+.chat-event {
+  display: grid;
+  gap: .25rem;
+  padding: .5rem 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: .78rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.chat-event > div { justify-content: center; }
+.chat-event > div::before, .chat-event > div::after {
+  content: "";
+  flex: 1;
+  max-inline-size: 5rem;
+  border-top: 1px solid var(--line);
+}
+
+.chat-event p { margin: 0; }

@@ -14,6 +14,7 @@ export const billExtractionSchema = {
 } as const;
 
 export const documentCallInput = z.object({ interaction_id: z.string().trim().min(1).max(200) });
+export const bridgeDocumentCallInput = z.object({ call_id: z.uuid() });
 
 const resultSchema = z.object({
   result: z.object({

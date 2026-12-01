@@ -1,9 +1,27 @@
 /** Send outbound calls and retain the verified result and its follow-up work. */
 import { randomUUID } from "node:crypto";
 import { auditCall, confirmedCallback, dispatchFinishedCall, type FinishedCall, type StoredCall } from "@canopy/core";
-import type { ConsoleAgent } from "@canopy/db";
+import type { BridgeCallRequest, ConsoleAgent } from "@canopy/db";
 import type { OutboundCall } from "@canopy/sarvam";
 import type { repository, voiceAgents } from "./canopy";
+
+export const bridgeCallDurationSeconds = 20 * 60;
+
+/** Reject tools targeting an old claim whose phone leg can no longer be active. */
+export function bridgeToolWindowOpen(call: BridgeCallRequest) {
+  return Date.now() < Date.parse(call.dialBy) + (call.durationSeconds ?? bridgeCallDurationSeconds) * 1000;
+}
+
+/** Capture the enabled tools and duration when a call is queued. */
+export function bridgeCallSettings(agent: ConsoleAgent) {
+  return {
+    durationSeconds: bridgeCallDurationSeconds,
+    takeover: agent.capabilities.takeover === true,
+    keypad: agent.capabilities.keypad === true,
+    callbacks: agent.capabilities.callbacks === true,
+    documents: agent.capabilities.documents === true,
+  };
+}
 
 export function outboundWebhook() {
   const origin = process.env.CANOPY_PUBLIC_URL;

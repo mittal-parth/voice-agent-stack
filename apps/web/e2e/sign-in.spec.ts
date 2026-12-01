@@ -134,13 +134,32 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.getByRole("link", { name: "Agents", exact: true }).click();
-    await page.getByLabel("Agent name").fill(agentName);
-    await page.getByLabel("Sarvam agent ID").fill(agentId);
-    await page.getByLabel("Committed version").fill("2");
-    await page.getByLabel("Outbound connection ID").fill("fixture-connection");
-    await page.getByLabel("Caller ID").fill("+12025550124");
-    await page.getByRole("button", { name: "Link agent" }).click();
+    const setup = page.getByRole("button", { name: "Sarvam setup" });
+    await setup.click();
+    await expect(page.getByRole("dialog", { name: "Sarvam setup" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(setup).toBeFocused();
+    const link = page.getByRole("button", { name: "Link an agent" });
+    await link.click();
+    const linkDialog = page.getByRole("dialog", { name: "Link an agent" });
+    await linkDialog.getByLabel("Agent name").fill(agentName);
+    await linkDialog.getByLabel("Sarvam agent ID").fill(agentId);
+    await linkDialog.getByLabel("Committed version").fill("2");
+    await linkDialog.getByLabel("Outbound connection ID").fill("fixture-connection");
+    await linkDialog.getByLabel("Caller ID").fill("+12025550124");
+    await linkDialog.getByRole("button", { name: "Link agent", exact: true }).click();
     await expect(page.getByText("Agent linked.")).toBeVisible();
+    await expect(linkDialog).toBeHidden();
+    const agentCard = page.getByRole("article", { name: agentName });
+    const agentRow = agentCard.locator("summary").first();
+    const keypad = agentCard.getByRole("checkbox", { name: "Keypad input" });
+    await expect(keypad).toBeHidden();
+    await agentRow.click();
+    await keypad.check();
+    await agentCard.getByRole("button", { name: "Save capabilities" }).click();
+    await expect(page.getByText("Capability selection saved.")).toBeVisible();
+    if (!await keypad.isVisible()) await agentRow.click();
+    await expect(keypad).toBeChecked();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     const viewport = page.viewportSize();
     if (viewport) await page.setViewportSize({ ...viewport, height: 1020 });
@@ -194,7 +213,10 @@ test("links an agent, records a verified call, and dispatches its confirmed call
     await page.reload();
     await page.locator(`a[href="/?call=${written.data?.[0]?.id}"]`).click();
     await expect(page.getByText("I can hear you clearly.")).toBeVisible();
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await expect(async () => {
+      await expect(page).toHaveTitle("Harbor");
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    }).toPass({ timeout: 10_000 });
 
     await page.screenshot({ path: testInfo.outputPath("call-overview.png"), fullPage: true, mask: [page.locator(".account span")], maskColor: "#fff" });
 
