@@ -32,7 +32,9 @@ export default async function CallbacksPage() {
               <time dateTime={callback.scheduled_at} key="time">{date.format(new Date(callback.scheduled_at))}</time>,
               callback.reason,
               <div key="status">
-                <StatusPill tone={tones[callback.status] ?? "neutral"}>{labels[callback.status]}</StatusPill>
+          <StatusPill tone={tones[callback.status] ?? "neutral"}>
+            {callback.status === "sent" && callback.calls.sarvam_call_id.startsWith("bridge:") ? "Sent to bridge" : labels[callback.status]}
+          </StatusPill>
                 {callback.status_detail && <p>{callback.status_detail}</p>}
               </div>,
             ])}

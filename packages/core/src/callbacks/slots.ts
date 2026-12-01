@@ -11,6 +11,11 @@ const language = z.enum(["en", "hi", "hinglish"]);
 const reason = z.string().trim().min(1).max(500);
 
 export const callbackProposalInput = z.object({ phrase, language });
+export const bridgeCallbackProposalInput = callbackProposalInput.extend({ call_id: z.uuid() });
+export const bridgeCallbackResolutionInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("confirm"), call_id: z.uuid(), proposal: z.string().uuid(), reason: reason.optional() }),
+  z.object({ action: z.literal("cancel"), call_id: z.uuid() }),
+]);
 
 const confirmedVariables = z.object({
   callback_requested: z.union([z.literal(true), z.literal("true")]),
@@ -21,7 +26,7 @@ const confirmedVariables = z.object({
   language,
 });
 
-const relativeDay = /^(day after tomorrow|tomorrow|today|parso|parson|kal|aaj|परसों|कल|आज)(?:\s+|$)/u;
+const relativeDay = /(?:^|\s)(day after tomorrow|tomorrow|today|parso|parson|kal|aaj|परसों|कल|आज)(?:\s+|$)/u;
 const dayOffsets: Record<string, number> = {
   "day after tomorrow": 2, tomorrow: 1, today: 0,
   parso: 2, parson: 2, kal: 1, aaj: 0, "परसों": 2, "कल": 1, "आज": 0,
@@ -33,9 +38,9 @@ const dayParts: Record<string, readonly [number, number, number]> = {
 };
 const indiaOffset = 330 * 60_000;
 const clarification = {
-  en: "Which day and part of the day would you prefer?",
-  hi: "आप किस दिन और दिन के किस समय फ़ोन चाहेंगे?",
-  hinglish: "Aap kis din aur kis waqt callback chahenge?",
+  en: "What time works for you? You can say tomorrow morning or tomorrow at 11 a.m.",
+  hi: "किस समय फ़ोन करूँ? जैसे, कल सुबह या कल सुबह 11 बजे।",
+  hinglish: "Kis waqt callback karun? Jaise kal subah ya kal subah 11 baje.",
 };
 
 /** Bind the approved slot to the exact tool proposal that the caller heard. */
@@ -47,12 +52,18 @@ function signProposal(secret: string, slot: string, input: z.infer<typeof callba
 
 /** Pick a future slot inside the requested day part and the current calling window. */
 export function proposeCallback(input: z.infer<typeof callbackProposalInput>, secret: string, now = new Date()) {
-  const normalized = input.phrase.toLowerCase().trim().replace(/[.!?।]+$/u, "").replace(/\s+/g, " ");
+  const normalized = input.phrase.toLowerCase().trim().normalize("NFKC")
+    .replace(/\btomororw\b/g, "tomorrow")
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/\b([ap])\s*\.\s*m\.?/g, "$1m")
+    .replace(/[.!?।]+$/u, "").replace(/\s+/g, " ");
   const day = relativeDay.exec(normalized);
-  const dayPartName = day ? normalized.slice(day[0].length) : "";
+  const rest = day ? normalized.slice(day.index + day[0].length).trim().replace(/,?\s+(?:please|thanks)$/u, "") : "";
+  const exact = /^(?:(morning|afternoon|evening|subah|dopahar|shaam|सुबह|दोपहर|शाम)\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*(?:ist|baje|बजे))?$/u.exec(rest);
+  const dayPartName = exact?.[1] ?? rest;
   const dayPart = Object.hasOwn(dayParts, dayPartName) ? dayParts[dayPartName] : undefined;
   const needsClarification = { status: "needs_clarification", line: clarification[input.language] } as const;
-  if (!day || !dayPart) return needsClarification;
+  if (!day || (!dayPart && !exact)) return needsClarification;
 
   const midnight = new Date(now.getTime() + indiaOffset);
   midnight.setUTCHours(0, 0, 0, 0);
@@ -61,13 +72,22 @@ export function proposeCallback(input: z.infer<typeof callbackProposalInput>, se
   const window = getCallingWindow();
   const [startHour, startMinute] = window.start.split(":").map(Number);
   const [endHour, endMinute] = window.end.split(":").map(Number);
-  const [partStart, partEnd, preferred] = dayPart;
+  const [partStart, partEnd, preferred] = dayPart ?? [0, 24, 0];
   const earliest = Math.max(partStart * 60, startHour * 60 + startMinute,
     Math.floor((now.getTime() - startOfDay) / 60_000) + 1);
   const latest = Math.min(partEnd * 60, endHour * 60 + endMinute) - 1;
   if (earliest > latest) return needsClarification;
 
-  const minute = Math.min(latest, Math.max(earliest, preferred * 60));
+  let minute = Math.min(latest, Math.max(earliest, preferred * 60));
+  if (exact) {
+    const hour = Number(exact[2]);
+    const minutes = Number(exact[3] ?? 0);
+    const period = exact[4];
+    if (minutes >= 60 || hour > 23 || (period && (hour < 1 || hour > 12))) return needsClarification;
+    const localHour = period ? hour % 12 + (period === "pm" ? 12 : 0) : (exact[1] && partStart >= 12 && hour < partStart ? hour + 12 : hour);
+    minute = localHour * 60 + minutes;
+    if (minute < earliest || minute > latest) return needsClarification;
+  }
   const slot = new Date(startOfDay + minute * 60_000);
   const when = new Intl.DateTimeFormat(input.language === "hi" ? "hi-IN" : "en-IN", {
     timeZone: CALLBACK_TIME_ZONE, dateStyle: "full", timeStyle: "short",

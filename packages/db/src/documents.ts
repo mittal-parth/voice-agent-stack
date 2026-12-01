@@ -41,7 +41,8 @@ export function createDocumentRepository(db: SupabaseClient) {
     /** Find the related console call once a completion webhook has saved it. */
     async findDocumentCall(interactionId: string) {
       const { data, error } = await db.from("calls").select("id")
-        .eq("sarvam_interaction_id", interactionId).order("finished_at", { ascending: false }).limit(1).maybeSingle();
+        .eq(interactionId.startsWith("bridge:") ? "sarvam_call_id" : "sarvam_interaction_id", interactionId)
+        .order("finished_at", { ascending: false }).limit(1).maybeSingle();
       if (error) throw new Error("Could not find the document's call");
       return data?.id as string | undefined;
     },

@@ -32,6 +32,18 @@ describe("callback proposals", () => {
       .toMatchObject({ status: "needs_clarification" });
   });
 
+  it("reads a conversational request and a revised exact time without moving it silently", () => {
+    const at = new Date("2026-12-01T09:00:00Z");
+    expect(proposeCallback({ phrase: "Could you call me back tomororw morning, please?", language: "en" }, secret, at))
+      .toMatchObject({ status: "proposed", slot: "2026-12-02T04:30:00.000Z" });
+    expect(proposeCallback({ phrase: "tomorrow at 11 a.m. IST", language: "en" }, secret, at))
+      .toMatchObject({ status: "proposed", slot: "2026-12-02T05:30:00.000Z" });
+    expect(proposeCallback({ phrase: "कल सुबह ११ बजे", language: "hi" }, secret, at))
+      .toMatchObject({ status: "proposed", slot: "2026-12-02T05:30:00.000Z" });
+    expect(proposeCallback({ phrase: "tomorrow at 8 pm", language: "en" }, secret, at))
+      .toMatchObject({ status: "needs_clarification" });
+  });
+
   it("queues only an approved proposal and preserves its exact slot and original context", async () => {
     const original = { phrase: "Parso shaam!", language: "hinglish" } as const;
     const result = await dispatchTool("propose_callback", original, { authorizationSecret: secret });

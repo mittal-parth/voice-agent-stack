@@ -1,7 +1,8 @@
 /** Shared, accessible primitives for Canopy console pages. */
 import type {
-  EmptyStateProps, LiveCallProps, PanelProps, StatusProps, TableProps, TimelineEvent, TranscriptTurn,
+  EmptyStateProps, LiveCallProps, PanelProps, StatusProps, TableProps, TimelineEvent, TranscriptProps,
 } from "./types";
+import { CircleCheck, Info, TriangleAlert } from "lucide-react";
 
 export { Button } from "./button";
 export { Input } from "./input";
@@ -15,7 +16,8 @@ export function Panel({ title, children }: PanelProps) {
 }
 
 export function StatusPill({ tone = "neutral", children }: StatusProps) {
-  return <Badge variant="secondary" className={`pill pill-${tone}`}>{children}</Badge>;
+  const Icon = tone === "good" ? CircleCheck : tone === "attention" ? TriangleAlert : Info;
+  return <Badge variant="secondary" className={`pill pill-${tone}`}><Icon aria-hidden="true" />{children}</Badge>;
 }
 
 export function EmptyState({ title, action, icon }: EmptyStateProps) {
@@ -34,14 +36,36 @@ export function DataTable({ headers, rows, scrollLabel }: TableProps) {
   );
 }
 
-export function Transcript({ turns }: { turns: TranscriptTurn[] }) {
-  if (!turns.length) return <EmptyState icon="speech-bubble" title="No transcript available" />;
-  return <ol className="transcript">{turns.map((turn, index) => (
-    <li key={index}>
-      <strong>{turn.role === "user" ? "Caller" : turn.role === "agent" ? "Agent" : turn.role ?? "Speaker"}</strong>
-      <p>{turn.text ?? turn.en_text ?? ""}</p>
-    </li>
-  ))}</ol>;
+const transcriptTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
+/** Render the same chat for live calls and saved call records. */
+export function Transcript({ turns, agent = "Agent", ownSpeaker, emptyMessage = "No transcript available" }: TranscriptProps) {
+  if (!turns.length) return <p className="chat-empty">{emptyMessage}</p>;
+  return <ol className="chat-transcript">{turns.map((turn, index) => {
+    const role = turn.role?.toLowerCase();
+    const isAgent = role === "agent" || role === "assistant" || role === "bot";
+    const isCaller = role === "user" || role === "caller" || role === "customer";
+    const isOwn = Boolean(ownSpeaker && turn.speaker === ownSpeaker);
+    const text = turn.text?.trim() || turn.en_text?.trim();
+    const timestamp = turn.at ? new Date(turn.at) : null;
+    const time = timestamp && Number.isFinite(timestamp.getTime())
+      ? <time dateTime={turn.at}>{transcriptTime.format(timestamp)}</time> : null;
+    if (!text && !turn.context) return null;
+    if (role === "handoff" || role === "workflow" || role === "keypad") {
+      return <li className="chat-event" key={index}>
+        <div><span>{role === "keypad" ? "Keypad" : turn.event === "takeover" && isOwn ? "You took over" : text}</span>{time}</div>
+        {role === "keypad" && <p>{text}</p>}
+        {turn.context && <p>Context passed to {agent}. {turn.context}</p>}
+      </li>;
+    }
+    const speaker = isAgent ? agent : isCaller ? "Caller" : role === "supervisor" ? isOwn ? "You" : "Supervisor" : turn.role || "Speaker";
+    return <li className="chat-message" data-speaker={isAgent ? "agent" : role === "supervisor" ? "supervisor" : "caller"} key={index}>
+      <div><strong>{speaker}</strong>{time}</div>
+      <p dir="auto">{text}</p>
+    </li>;
+  })}</ol>;
 }
 
 export function Timeline({ events }: { events: TimelineEvent[] }) {

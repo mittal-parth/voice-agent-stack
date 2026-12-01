@@ -1,0 +1,63 @@
+/* The overview uses a count chart backed by the finished call list. */
+.chart p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .25rem;
+  max-inline-size: 48rem;
+  list-style: none;
+  margin: .75rem 0 0;
+  padding: 0;
+}
+
+.bars li {
+  display: grid;
+  grid-template-rows: auto 4rem auto;
+  justify-items: center;
+  gap: .25rem;
+  min-inline-size: 0;
+}
+
+.barCount, .barDate {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.barCount { color: var(--text); font-size: .78rem; }
+.barDate { font-size: .67rem; }
+
+.barTrack {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  inline-size: 100%;
+  border-block-end: 1px solid var(--line);
+}
+
+.bar {
+  display: block;
+  inline-size: min(50%, 2rem);
+  border-radius: .25rem .25rem 0 0;
+  background: var(--accent);
+}
+
+.transcript {
+  overflow-y: auto;
+  max-block-size: 30rem;
+  padding-inline: .25rem;
+  margin-block-end: .75rem;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+.transcript:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

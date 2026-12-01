@@ -7,7 +7,7 @@ export type BridgeTurn = {
   at: string;
   speaker?: string;
   language?: string;
-  event?: "takeover" | "hand_back_requested" | "hand_back" | "handoff_failed" | "keypad_consent";
+  event?: "takeover" | "hand_back_requested" | "hand_back" | "handoff_failed" | "keypad_consent" | "agent_unavailable";
   prompted_at?: string;
   context?: string;
 };
@@ -17,11 +17,23 @@ export interface LiveBridgeCall {
   agent: string;
   caller: string;
   startedAt: string;
+  keypad?: boolean;
+  documents?: boolean;
+  callbacks?: boolean;
 }
+
+export type LiveBridgeToolResult =
+  | { ok: boolean }
+  | { uploadUrl: string | null; documentId: string }
+  | { status: "needs_clarification"; line: string }
+  | { status: "proposed"; line: string; slot: string; proposal: string }
+  | { status: "confirmed" };
 
 export interface LiveBridgeSnapshot {
   floor: BridgeFloor;
   owner: string | null;
+  agentAvailable?: boolean;
+  keypadActive?: boolean;
   turns: BridgeTurn[];
 }
 

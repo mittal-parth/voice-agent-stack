@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { createAuthClient, requireSupervisor } from "../../lib/auth";
 import { repository, voiceAgents } from "../../lib/canopy";
 import { gateOutboundContact } from "../../lib/compliance";
-import { outboundWebhook, sendOutbound } from "../../lib/outbound";
+import { bridgeCallSettings, outboundWebhook, sendOutbound } from "../../lib/outbound";
 import { connectionExpiry, oauthKey, openConnection, sealConnection } from "../../lib/sarvam-connect";
 
 export async function signOut() {
@@ -87,7 +87,7 @@ export async function callNow(form: FormData) {
       await db.queueBridgeCall(randomUUID(), {
         sarvamAgentId: agent.sarvam_agent_id, appVersion: agent.outbound_config.appVersion,
         phoneNumber: recipient.data, callerId: bridgeCallerId.data, gateDecision, dialBy,
-        ...(agent.capabilities.keypad ? { keypad: true } : {}),
+        ...bridgeCallSettings(agent),
       });
     } else if (sarvam && callback) {
       await sendOutbound(db, sarvam, callback, agent, recipient.data, gateDecision);

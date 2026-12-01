@@ -1,6 +1,7 @@
 """Exercise secure keypad capture, consent evidence, and menu signaling."""
 
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
 import hmac
 import json
@@ -121,6 +122,13 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
         self.pause.assert_not_called()
 
     async def test_worker_drops_caller_media_and_sdk_transcripts_during_pin_capture(self):
+        await self.simulate_worker_keypad()
+
+    async def test_supervised_call_survives_agent_ending_before_and_after_keypad(self):
+        await self.simulate_worker_keypad(end_before_keypad=True)
+
+    async def simulate_worker_keypad(self, end_before_keypad=False):
+        """Exercise the real worker across keypad capture and one provider reconnect."""
         events = {}
         pcm = asyncio.Queue()
         playout = asyncio.Event()
@@ -152,6 +160,16 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
             events["track_subscribed"](track, None, caller)
 
         sdk_callbacks = {}
+        session_configs = []
+
+        async def start_session():
+            """Give each SDK session its own provider interaction ID."""
+            await sdk_callbacks["event_callback"](SimpleNamespace(
+                type=outbound.ServerMsgType.INTERACTION_CONNECTED,
+                interaction_id=f"test/session-{agent.start.await_count}",
+            ))
+
+        agent.start.side_effect = start_session
 
         def connect_agent(**callbacks):
             """Expose the actual worker callbacks while faking the Sarvam connection."""
@@ -159,6 +177,7 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
                 agent.is_connected.return_value = True
                 reconnected.set()
             sdk_callbacks.update(callbacks)
+            session_configs.append(callbacks["config"])
             return agent
 
         observed = []
@@ -168,6 +187,12 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
             try:
                 pcm.put_nowait(b"before")
                 await asyncio.sleep(0)
+                if end_before_keypad:
+                    await sdk_callbacks["event_callback"](SimpleNamespace(type=outbound.ServerMsgType.INTERACTION_END))
+                    await asyncio.wait_for(reconnected.wait(), 1)
+                    while agent.wait_for_connect.await_count < 2 or not keypad.available():
+                        await asyncio.sleep(0)
+                    playout.clear()
                 command = asyncio.create_task(keypad.execute(self.command("check_pin")))
                 await playout.wait()
                 pcm.put_nowait(b"private keypad audio")
@@ -176,13 +201,23 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
                 for digit in self.pin:
                     events["sip_dtmf_received"](SimpleNamespace(participant=caller, code=KEYS.index(digit), digit=digit))
                 observed.append(await command)
-                agent.is_connected.return_value = False
-                await asyncio.wait_for(reconnected.wait(), 1)
-                while agent.wait_for_connect.await_count < 2:
-                    await asyncio.sleep(0)
+                if not end_before_keypad:
+                    agent.is_connected.return_value = False
+                    await asyncio.wait_for(reconnected.wait(), 1)
+                    while agent.wait_for_connect.await_count < 2:
+                        await asyncio.sleep(0)
                 pcm.put_nowait(b"after")
                 await asyncio.sleep(0)
                 await sdk_callbacks["transcript_callback"](SimpleNamespace(role=outbound.Role.USER, content="After capture"))
+                if end_before_keypad:
+                    await sdk_callbacks["event_callback"](SimpleNamespace(type=outbound.ServerMsgType.INTERACTION_END))
+                    supervisor = local.register_rpc_method.call_args.args[1].__self__
+                    while supervisor.agent_available:
+                        self.assertFalse(supervisor.finished.is_set())
+                        await asyncio.sleep(0.01)
+                    self.assertFalse(supervisor.finished.is_set())
+                    room.disconnect.assert_not_awaited()
+                    self.assertTrue(keypad.available())
             finally:
                 events["participant_disconnected"](caller)
 
@@ -196,9 +231,35 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
         config = {**self.config, "LIVEKIT_URL": "wss://example.test", "LIVEKIT_API_KEY": "test",
                   "LIVEKIT_API_SECRET": "test-only-key-material-for-a-fake-room", "SIP_OUTBOUND_TRUNK_ID": "ST_test",
                   "SARVAM_ORG_ID": "org", "SARVAM_WORKSPACE_ID": "workspace", "SARVAM_API_KEY": "dummy"}
-        job = {"id": "test", "request": {"keypad": True, "phoneNumber": self.phone, "callerId": self.phone,
+        job = {"id": "test", "request": {"keypad": True, "callbacks": True, "takeover": end_before_keypad,
+                                        "phoneNumber": self.phone, "callerId": self.phone,
                                         "sarvamAgentId": "agent", "appVersion": 2,
+                                        "callbackContext": {
+                                            "phrase": "yesterday morning", "reason": "Discuss the prior request",
+                                            "language": "en", "initialLanguage": "English",
+                                            "opening": "I'm calling back as agreed.",
+                                        },
                                         "dialBy": (datetime.now(timezone.utc) + timedelta(seconds=5)).isoformat()}}
+        callback = {
+            "callback_requested": True, "callback_phrase": "tomorrow morning", "callback_slot": "2026-12-02T04:30:00Z",
+            "callback_proposal": "a" * 64, "callback_reason": "Review the bill", "language": "en",
+        }
+        analytics_requests = []
+
+        def analytics(request):
+            """Return a confirmed callback followed by a session with no new confirmation."""
+            analytics_requests.append(request)
+            if len(analytics_requests) == 1:
+                return outbound.httpx.Response(200, json={"items": [
+                    {"interaction_id": "test/session-2", "agent_variables": {}},
+                ]})
+            return outbound.httpx.Response(200, json={"items": [
+                {"interaction_id": "test/session-2", "end_datetime": "ended", "agent_variables": {"callback_requested": False}},
+                {"interaction_id": "test/session-1", "end_datetime": "ended", "agent_variables": {**callback, "unrelated": "private"}},
+                {"interaction_id": "unrelated-session", "end_datetime": "ended", "agent_variables": callback},
+            ]})
+
+        client = outbound.httpx.AsyncClient
         with (
             patch("outbound.api.LiveKitAPI", return_value=livekit),
             patch("outbound.rtc.Room", return_value=room),
@@ -210,12 +271,27 @@ class KeypadTest(unittest.IsolatedAsyncioTestCase):
             patch("outbound.speak", new=AsyncMock(return_value=bytes(FRAME_BYTES))),
             patch("outbound.watch_keypad", side_effect=run_keypad),
             patch("keypad.MEDIA_DRAIN_SECONDS", 0),
+            patch("outbound.httpx.AsyncClient", side_effect=lambda **options: client(
+                **options, transport=outbound.httpx.MockTransport(analytics),
+            )),
         ):
             result = await asyncio.wait_for(outbound.run_call(config, job), 5)
         self.assertEqual(observed, [True])
         self.assertEqual(agent.start.await_count, 2)
         sip_dial.assert_awaited_once()
-        self.assertEqual(sdk_callbacks["config"].agent_variables["bridge_pin_verified"], True)
+        self.assertEqual(sip_dial.await_args.args[0].max_call_duration.seconds, 20 * 60)
+        self.assertEqual(session_configs[0].initial_bot_message, "I'm calling back as agreed.")
+        self.assertEqual(session_configs[1].agent_variables["callback_reason"], "Discuss the prior request")
+        self.assertNotEqual(session_configs[1].initial_bot_message, session_configs[0].initial_bot_message)
+        self.assertEqual(sdk_callbacks["config"].agent_variables["bridge_pin_verified"], not end_before_keypad)
         self.assertNotIn(self.pin, repr(sdk_callbacks["config"].agent_variables))
         self.assertEqual([args.args[0] for args in agent.send_audio.await_args_list], [b"before", b"after"])
-        self.assertEqual([row["text"] for row in result["interaction_transcript"]], ["After capture"])
+        self.assertEqual([row["text"] for row in result["interaction_transcript"] if row["role"] == "user"], ["After capture"])
+        self.assertEqual(
+            any(row.get("event") == "agent_unavailable" for row in result["interaction_transcript"]), end_before_keypad,
+        )
+        self.assertEqual(result.get("final_agent_variables"), callback)
+        self.assertEqual(result["interaction_id"], "test/session-1")
+        self.assertEqual(len(analytics_requests), 2)
+        filters = json.loads(analytics_requests[0].url.params["filter_conditions"])
+        self.assertEqual([item["value"] for item in filters], ["test/session-1", "test/session-2"])

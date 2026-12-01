@@ -82,7 +82,7 @@ async def transcribe(client, pcm):
 class Supervision:
     """Own exclusive publication rights and serialize changes to the audio floor."""
 
-    def __init__(self, room, livekit, room_name, client, transcript, pause, hold, resume, finished):
+    def __init__(self, room, livekit, room_name, client, transcript, pause, hold, resume, finished, keep_open=False):
         self.room = room
         self.livekit = livekit
         self.room_name = room_name
@@ -92,6 +92,8 @@ class Supervision:
         self.hold = hold
         self.resume = resume
         self.finished = finished
+        self.keep_open = keep_open
+        self.agent_available = True
         self.floor = "agent"
         self.owner = None
         self.deadline = 0
@@ -163,7 +165,9 @@ class Supervision:
                     break
                 display = {**display, "text": display["text"][:400], "context": display.get("context", "")[:400]}
             turns.append(display)
-        return json.dumps({"floor": self.floor, "owner": self.owner, "turns": turns})
+        return json.dumps({"floor": self.floor, "owner": self.owner, "turns": turns,
+                           "agentAvailable": self.agent_available,
+                           "keypadActive": bool(self.keypad and self.keypad.active)})
 
     def mic_subscribed(self, track, publication, identity):
         """Start the human segment once a microphone track actually reaches the room."""
@@ -265,7 +269,13 @@ class Supervision:
         except Exception as error:
             print(f"Could not resume Sarvam ({type(error).__name__}).")
             self.event("handoff_failed", "The agent could not resume.")
-            self.finished.set()
+            if self.keep_open:
+                self.pause()
+                self.agent_available = False
+                self.floor = "agent"
+                self.owner = self.mic = None
+            else:
+                self.finished.set()
             return
         finally:
             if hold and not hold.done():

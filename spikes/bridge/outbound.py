@@ -5,12 +5,13 @@ import asyncio
 import base64
 from contextlib import suppress
 import io
+import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import re
 from time import monotonic
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 import wave
 
@@ -27,6 +28,10 @@ from supervision import FRAME_BYTES, RATE, Supervision, handoff_context, handoff
 
 PHONE_IDENTITY = "test-phone"
 KEYPAD_RECONNECT_WINDOW = 20
+CALL_DURATION_SECONDS = 20 * 60
+CALLBACK_FIELDS = (
+    "callback_requested", "callback_phrase", "callback_slot", "callback_proposal", "callback_reason", "language",
+)
 
 
 def settings(worker=False):
@@ -90,10 +95,58 @@ async def isolate_bridge_room(livekit, room_name):
         await asyncio.sleep(0.25)
 
 
-async def run_call(config, job=None):
+async def read_callback_variables(config, app_id, interaction_ids, started_at):
+    """Read the latest confirmed callback from the Sarvam sessions on this phone call."""
+    scope = "/".join(quote(value, safe="") for value in (
+        config["SARVAM_ORG_ID"], config["SARVAM_WORKSPACE_ID"], app_id,
+    ))
+    start = datetime.fromisoformat(started_at) - timedelta(minutes=1)
+    pending = set(interaction_ids)
+    confirmations = {}
+    async with httpx.AsyncClient(
+        base_url="https://apps.sarvam.ai", headers={"X-API-Key": config["SARVAM_API_KEY"]}, timeout=3,
+    ) as analytics:
+        # The SDK ends before analytics necessarily publishes the final variables.
+        for delay in (0, 1, 2, 4, 8):
+            await asyncio.sleep(delay)
+            filters = [{"field": "interaction_id", "operator": "equals", "value": value}
+                       for value in interaction_ids if value in pending]
+            try:
+                response = await analytics.get(f"/api/analytics/v1/{scope}/interactions", params={
+                    "start_datetime": start.isoformat(), "end_datetime": datetime.now(timezone.utc).isoformat(),
+                    "filter_conditions": json.dumps(filters), "limit": len(filters),
+                })
+                response.raise_for_status()
+                items = response.json()["items"]
+                for row in items:
+                    identifier = row.get("interaction_id")
+                    variables = row.get("agent_variables")
+                    if identifier not in pending or not row.get("end_datetime") or not isinstance(variables, dict):
+                        continue
+                    pending.remove(identifier)
+                    requested = variables.get("callback_requested")
+                    if ((requested is True or requested == "true")
+                            and all(isinstance(variables.get(key), str) and variables[key]
+                                    for key in CALLBACK_FIELDS[1:])):
+                        confirmations[identifier] = {key: variables[key] for key in CALLBACK_FIELDS}
+                if not pending:
+                    break
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code not in (408, 429) and error.response.status_code < 500:
+                    break
+            except (httpx.RequestError, ValueError, KeyError, TypeError, AttributeError):
+                continue
+    if pending:
+        print("Sarvam did not return final callback variables for every session before the call was saved.")
+    return next((confirmations[value] for value in reversed(interaction_ids) if value in confirmations), {})
+
+
+async def run_call(config, job=None, client=None):
     """Connect one phone participant to one Sarvam session and report media milestones."""
     room_name = "canopy-bridge-" + (job["id"] if job else uuid4().hex)
     request = job["request"] if job else None
+    duration = (request or {}).get("durationSeconds", CALL_DURATION_SECONDS)
+    keep_open = bool(request and request.get("takeover"))
     room = rtc.Room()
     source = rtc.AudioSource(RATE, 1, queue_size_ms=80)
     agent_track = rtc.LocalAudioTrack.create_audio_track("Sarvam", source)
@@ -108,7 +161,7 @@ async def run_call(config, job=None):
     stream = None
     room_connected = False
     started_at = None
-    interaction_id = None
+    interaction_ids = []
     transcript = []
     outcome = "failed"
     stage = "LiveKit room connection"
@@ -172,9 +225,10 @@ async def run_call(config, job=None):
 
     async def on_event(event):
         """Apply Sarvam's conversation events to playback and timing."""
-        nonlocal speech_ended_at, interruptions, interaction_id, keypad_resumed_at
+        nonlocal speech_ended_at, interruptions, keypad_resumed_at
         if event.type == ServerMsgType.INTERACTION_CONNECTED:
-            interaction_id = interaction_id or event.interaction_id
+            if event.interaction_id and event.interaction_id not in interaction_ids:
+                interaction_ids.append(event.interaction_id)
             ready.set()
             print("Sarvam voice session connected.")
         elif event.type == ServerMsgType.USER_SPEECH_END:
@@ -196,8 +250,17 @@ async def run_call(config, job=None):
             return
         if ordinary_playback or (buffering_context and context_heard.is_set()):
             if turn.role in (Role.BOT, Role.USER) and turn.content.strip():
+                at = now()
                 transcript.append({"role": "agent" if turn.role == Role.BOT else "user",
-                                   "text": turn.content, "at": now()})
+                                   "text": turn.content, "at": at})
+                if client and turn.role == Role.USER and request.get("callbacks"):
+                    endpoint = config["CANOPY_PUBLIC_URL"].rstrip("/") + "/api/bridge/calls"
+                    try:
+                        answer = await client.patch(endpoint, params={"id": job["id"]},
+                                                    json={"text": turn.content[:1800], "at": at}, timeout=2)
+                        answer.raise_for_status()
+                    except httpx.HTTPError:
+                        print("Could not deliver the caller turn for callback verification.")
 
     async def play_replies():
         """Publish short frames so playback can stop as soon as Sarvam asks."""
@@ -255,15 +318,27 @@ async def run_call(config, job=None):
 
         version = request["appVersion"] if request else config.get("SARVAM_APP_VERSION")
         overrides = {}
+        variables = {}
+        if job and (keypad_enabled or request.get("documents") or request.get("callbacks")):
+            variables["harbor_call_id"] = job["id"]
+        callback = request.get("callbackContext") if request else None
+        if callback:
+            variables.update(callback_phrase=callback["phrase"], callback_reason=callback["reason"],
+                             language=callback["language"])
+            overrides["initial_language_name"] = callback["initialLanguage"]
+            if session == 1:
+                overrides["initial_bot_message"] = callback["opening"]
         if keypad_enabled:
-            overrides["agent_variables"] = {
+            variables.update({
                 "bridge_keypad_call": job["id"],
                 "bridge_pin_verified": bool(keypad and keypad.pin_verified),
                 "bridge_consent_confirmed": bool(keypad and keypad.consented),
-            }
+            })
+        if variables:
+            overrides["agent_variables"] = variables
         if reconnecting:
             overrides["initial_bot_message"] = (
-                "मैं अभी भी लाइन पर हूँ। कृपया अपनी बात जारी रखें।" if keypad.language == "hi"
+                "मैं अभी भी लाइन पर हूँ। कृपया अपनी बात जारी रखें।" if keypad and keypad.language == "hi"
                 else "I'm still here. Please go ahead."
             )
         agent = AsyncSamvaadAgent(
@@ -283,34 +358,44 @@ async def run_call(config, job=None):
         if not await agent.wait_for_connect(8):
             raise RuntimeError("Sarvam SDK did not connect.")
         accept_caller = not recap
+        if supervisor:
+            supervisor.agent_available = True
 
     async def watch_agent():
-        """Leave human segments intact and recover a keypad-interrupted SDK session once."""
+        """Recover one ended AI session, keeping supervised calls available for takeover."""
         recovered = False
         while not finished.is_set():
             if (accept_caller and agent and not (keypad and keypad.active) and
                     (sarvam_end.is_set() or not agent.is_connected())):
-                recover = (not recovered and keypad_resumed_at is not None and
-                           monotonic() - keypad_resumed_at < KEYPAD_RECONNECT_WINDOW)
+                after_keypad = keypad_resumed_at is not None and monotonic() - keypad_resumed_at < KEYPAD_RECONNECT_WINDOW
                 with suppress(TimeoutError):
                     async with asyncio.timeout(2):
                         await replies.join()
                         await source.wait_for_playout()
                 if not accept_caller or (keypad and keypad.active) or (supervisor and supervisor.floor != "agent"):
                     continue
-                if recover and keypad_resumed_at is not None and not finished.is_set():
+                if finished.is_set():
+                    return
+                if not recovered and (after_keypad or keep_open):
                     recovered = True
-                    keypad.active = True
+                    if supervisor:
+                        supervisor.floor = "returning"
                     pause()
                     agent_track.unmute()
-                    print("Sarvam closed after keypad capture. Reconnecting on the same SIP call.")
+                    print("Sarvam ended its session. Reconnecting on the same SIP call.")
                     try:
                         await start_agent(reconnecting=True)
                         continue
                     except Exception as error:
-                        print(f"Could not reconnect Sarvam after keypad capture ({type(error).__name__}).")
+                        print(f"Could not reconnect Sarvam ({type(error).__name__}).")
                     finally:
-                        keypad.active = False
+                        if supervisor:
+                            supervisor.floor = "agent"
+                if keep_open and supervisor:
+                    pause()
+                    supervisor.agent_available = False
+                    supervisor.event("agent_unavailable", "The agent disconnected. A supervisor can take over.")
+                    continue
                 finished.set()
                 return
             await asyncio.sleep(0.25)
@@ -336,7 +421,7 @@ async def run_call(config, job=None):
         clear_replies()
         if not finished.is_set():
             agent_track.unmute()
-            accept_caller = ordinary_playback = True
+            accept_caller = ordinary_playback = not supervisor or supervisor.agent_available
             keypad_resumed_at = monotonic()
 
     async def resume(human, took_over):
@@ -401,7 +486,7 @@ async def run_call(config, job=None):
                 sip_number=request["callerId"] if request else "",
                 room_name=room_name, participant_identity=PHONE_IDENTITY,
                 wait_until_answered=True,
-                ringing_timeout={"seconds": 30}, max_call_duration={"seconds": 180},
+                ringing_timeout={"seconds": 30}, max_call_duration={"seconds": duration},
             )), 38)
             started_at = datetime.now(timezone.utc).isoformat()
             outcome = "connected"
@@ -426,7 +511,7 @@ async def run_call(config, job=None):
             if job:
                 supervisor = Supervision(room, livekit, room_name,
                                           models if config.get("SARVAM_MODEL_API_KEY") else None,
-                                          transcript, pause, hold, resume, finished)
+                                          transcript, pause, hold, resume, finished, keep_open=keep_open)
                 room.local_participant.register_rpc_method("canopy.supervise", supervisor.rpc)
                 tasks.append(asyncio.create_task(supervisor.watch()))
                 if keypad_enabled:
@@ -434,19 +519,24 @@ async def run_call(config, job=None):
                         PHONE_IDENTITY, request["phoneNumber"], config, room.local_participant.publish_dtmf,
                         keypad_prompt, pause, resume_keypad,
                         lambda: (supervisor.floor == "agent" and not finished.is_set() and
-                                 agent.is_connected() and not sarvam_end.is_set()),
+                                 (keep_open or (agent.is_connected() and not sarvam_end.is_set()))),
                         transcript,
                     )
                     supervisor.keypad = keypad
                     room.on("sip_dtmf_received", keypad.received)
                     tasks.append(asyncio.create_task(watch_keypad(config, job["id"], keypad)))
                 try:
+                    # The SDK signals its WebSocket before it delivers the interaction ID for bill requests.
+                    with suppress(TimeoutError):
+                        await asyncio.wait_for(ready.wait(), 6)
                     await asyncio.wait_for(livekit.room.update_room_metadata(api.UpdateRoomMetadataRequest(
-                        room=room_name, metadata="canopy-live:" + started_at,
+                        room=room_name, metadata="canopy-live:" + json.dumps({
+                            "startedAt": started_at, "interactionId": interaction_ids[0] if interaction_ids else None,
+                        }),
                     )), 3)
                 except Exception as error:
                     print(f"Could not advertise this live call ({type(error).__name__}).")
-            done, _ = await asyncio.wait(tasks, timeout=180, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(tasks, timeout=duration, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 task.result()
             print(f"Call ended. Caller frames: {caller_frames}. Reply frames: {reply_frames}. Interruptions: {interruptions}.")
@@ -480,11 +570,16 @@ async def run_call(config, job=None):
                     print(f"Could not delete the temporary room ({type(error).__name__}).")
 
     if job:
+        ended_at = datetime.now(timezone.utc).isoformat()
+        variables = {}
+        if request.get("callbacks") and interaction_ids and started_at:
+            variables = await read_callback_variables(config, request["sarvamAgentId"], interaction_ids, started_at)
         return {
             "status": outcome, "start_datetime": started_at,
-            "end_datetime": datetime.now(timezone.utc).isoformat(),
-            "interaction_id": interaction_id,
+            "end_datetime": ended_at,
+            "interaction_id": interaction_ids[0] if interaction_ids else None,
             "interaction_transcript": sorted(transcript, key=lambda turn: turn["at"]),
+            "final_agent_variables": variables,
         }
     return bool(ready.is_set() and caller_frames and reply_frames)
 
@@ -514,7 +609,7 @@ async def serve_calls(config, once=False):
             if datetime.now(timezone.utc) >= datetime.fromisoformat(job["request"]["dialBy"]):
                 result = {"status": "failed", "end_datetime": datetime.now(timezone.utc).isoformat()}
             else:
-                result = await run_call(config, job)
+                result = await run_call(config, job, client)
             while True:
                 try:
                     completion = await client.put(endpoint, params={"id": job["id"]}, json=result)

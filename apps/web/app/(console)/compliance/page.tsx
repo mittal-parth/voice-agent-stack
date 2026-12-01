@@ -1,5 +1,6 @@
 /** Display call audit findings, pre-dial decisions, and the active calling policy. */
 import { disclosureCapability, getCallingWindow, type AuditFinding } from "@canopy/core";
+import type { RecordedGateDecision } from "@canopy/db";
 import { Input, Button, DataTable, EmptyState, EvidencePanel, Panel, StatusPill, Transcript } from "@canopy/ui";
 import { Clock3, Download, Flag, ShieldOff } from "lucide-react";
 import Link from "next/link";
@@ -20,13 +21,37 @@ const date = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
 });
 
+/** Show the policy inputs Harbor saved when this attempt was evaluated. */
+function DecisionDetails({ decision }: { decision: RecordedGateDecision }) {
+  const window = getCallingWindow(decision.policy.purpose);
+  return <div>
+    <StatusPill tone={decision.allowed ? "good" : "attention"}>{decision.allowed ? "Allowed" : "Blocked"}</StatusPill>
+    <p>{decision.reason}</p>
+    <details>
+      <summary>What was checked</summary>
+      <ul>
+        <li>Calling window {window.start}–{window.end} in {decision.time_zone} ({decision.policy.purpose.replaceAll("_", " ")}).</li>
+        <li>Caller ID {decision.caller_id || "unavailable"}{decision.policy.callerIdPrefix && `, additional required prefix ${decision.policy.callerIdPrefix}`}.</li>
+        <li>Harbor’s opt-out list and a limit of {decision.policy.maxAttemptsPerDay} reserved attempts per contact in 24 hours.</li>
+        <li>External contact preference registry {decision.registry === "unavailable" ? "unavailable" : `${decision.registry} (test fixture)`}.</li>
+      </ul>
+      {decision.reserved && <p>This decision reserved an attempt.</p>}
+    </details>
+  </div>;
+}
+
 export default async function CompliancePage({ searchParams }: PageProps<"/compliance">) {
   const query = await searchParams;
   const db = repository();
-  const [policy, audited, decisions] = db ? await Promise.all([
+  const callId = typeof query.call === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(query.call) ? query.call : null;
+  const [policy, audited, decisions, audit] = db ? await Promise.all([
     db.getCompliancePolicy(), db.listFlaggedCalls(), db.listComplianceDecisions(),
-  ]) : [null, [], []] as const;
-  const selected = audited.find(({ call_id }) => call_id === query.call) ?? audited[0];
+    callId ? db.getCallAudit(callId) : null,
+  ]) : [null, [], [], null] as const;
+  const selected = callId ? audit : audited[0];
+  const decisionId = selected?.calls.gate_decision?.decisionId;
+  const preDial = decisionId ? decisions.find((item) => item.id === decisionId)
+    ?? await db?.getComplianceDecision(decisionId) : null;
   const window = policy && getCallingWindow(policy.purpose);
 
   return <>
@@ -51,15 +76,21 @@ export default async function CompliancePage({ searchParams }: PageProps<"/compl
             </StatusPill>,
           ])} />}
       </Panel>
+      {callId && !selected && <EmptyState title="No audit is available for this call yet" />}
       {selected && <EvidencePanel title="Call evidence">
         <div className="evidence-meta">
           <strong>{selected.calls.agents.name}</strong>
           <span><Clock3 size={14} aria-hidden="true" /><time dateTime={selected.calls.finished_at}>{date.format(new Date(selected.calls.finished_at))} IST</time></span>
           <span>Recorded outcome <StatusPill>{selected.calls.outcome.replaceAll("_", " ")}</StatusPill></span>
         </div>
+        {preDial && <section className="audit-findings">
+          <h3>Pre-dial decision</h3>
+          <DecisionDetails decision={preDial} />
+        </section>}
         {selected.opted_out && <p className="suppression"><ShieldOff size={16} aria-hidden="true" />Added to the suppression list.</p>}
         <section className="audit-findings">
           <h3><Flag size={15} aria-hidden="true" /> Findings ({selected.findings.length})</h3>
+          <p>The audit looks for disclosure and opt-out wording, abusive language, missing transcripts, and outcome mismatches.</p>
           <ul>{selected.findings.map((finding) => <li key={finding.code}>
             <strong>{findingLabels[finding.code]}</strong>
             {finding.excerpt && <blockquote>{finding.excerpt}</blockquote>}
@@ -86,10 +117,7 @@ export default async function CompliancePage({ searchParams }: PageProps<"/compl
             <span className="mono" key="caller">{item.phone_number}</span>,
             item.agents.name,
             { call_now: "Call now", callback: "Callback", dial_list: "Dial list" }[item.source],
-            <div key="decision">
-              <StatusPill tone={item.allowed ? "good" : "attention"}>{item.allowed ? "Allowed" : "Blocked"}</StatusPill>
-              <p>{item.reason}</p>
-            </div>,
+            <DecisionDetails key="decision" decision={item} />,
             <time key="time" dateTime={item.evaluated_at}>{date.format(new Date(item.evaluated_at))}</time>,
           ])} />}
     </Panel>}

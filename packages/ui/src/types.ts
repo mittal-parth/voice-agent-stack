@@ -23,6 +23,16 @@ export interface TranscriptTurn {
   role?: string;
   en_text?: string;
   text?: string;
+  at?: string;
+  speaker?: string;
+  event?: string;
+  context?: string;
+}
+export interface TranscriptProps {
+  turns: TranscriptTurn[];
+  agent?: string;
+  ownSpeaker?: string;
+  emptyMessage?: string;
 }
 export interface TimelineEvent {
   label: string;

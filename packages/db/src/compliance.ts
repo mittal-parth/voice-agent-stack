@@ -7,7 +7,8 @@ import {
 import type { AuditedCall, DialList, DialListResult, DialListStatus, RecordedGateDecision } from "./types";
 
 const policyKey = "compliance:policy";
-const auditColumns = "call_id,findings,opted_out,calls!inner(id,phone_number,outcome,finished_at,transcript,agents!inner(name))";
+const auditColumns = "call_id,findings,opted_out,calls!inner(id,phone_number,outcome,finished_at,transcript,gate_decision,agents!inner(name))";
+const decisionColumns = "id,phone_number,source,allowed,reason,evaluated_at,time_zone,caller_id,registry,policy,reserved,agents!inner(name)";
 const dialListColumns = "id,name,campaign_id,status,results,cohort_id,created_at";
 
 /** Attach policy, audit, and dial-list operations to the server-side data client. */
@@ -61,9 +62,17 @@ export function createComplianceRepository(db: SupabaseClient) {
 
     async listComplianceDecisions(): Promise<RecordedGateDecision[]> {
       const { data, error } = await db.from("compliance_decisions")
-        .select("id,phone_number,source,allowed,reason,evaluated_at,agents!inner(name)")
+        .select(decisionColumns)
         .order("evaluated_at", { ascending: false }).limit(40).overrideTypes<RecordedGateDecision[], { merge: false }>();
       if (error) throw new Error("Could not load recent gate decisions");
+      return data;
+    },
+
+    /** Load the original pre-dial decision attached to a completed call. */
+    async getComplianceDecision(id: string): Promise<RecordedGateDecision | null> {
+      const { data, error } = await db.from("compliance_decisions").select(decisionColumns)
+        .eq("id", id).maybeSingle().overrideTypes<RecordedGateDecision | null, { merge: false }>();
+      if (error) throw new Error("Could not load the call’s pre-dial decision");
       return data;
     },
 
@@ -72,6 +81,14 @@ export function createComplianceRepository(db: SupabaseClient) {
         .or("findings.neq.[],opted_out.eq.true")
         .order("created_at", { ascending: false }).limit(25).overrideTypes<AuditedCall[], { merge: false }>();
       if (error) throw new Error("Could not load the compliance inbox");
+      return data;
+    },
+
+    /** Open the requested audit even if the call had no findings. */
+    async getCallAudit(callId: string): Promise<AuditedCall | null> {
+      const { data, error } = await db.from("call_audits").select(auditColumns).eq("call_id", callId)
+        .maybeSingle().overrideTypes<AuditedCall | null, { merge: false }>();
+      if (error) throw new Error("Could not load the selected call audit");
       return data;
     },
 
